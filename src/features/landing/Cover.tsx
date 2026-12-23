@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FileText, KeyRound, Link2, Lock, LockOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignUp } from "./SignUp";
+import { Scene3D } from "./three/Scene3D";
 import { Cell, Mark, Num, SHEETS } from "./sheet";
 
 const ITEMS = [
@@ -31,13 +32,13 @@ function Padlock({ open }: { open: boolean }) {
 /** A run of line between two boxes: level on wide screens, upright on phones */
 function Run({ children, n }: { children?: React.ReactNode; n?: number }) {
   return (
-    <div className="relative flex min-h-[3.5rem] flex-col items-center justify-center md:min-h-0">
+    <div className="relative flex min-h-[13rem] flex-col items-center justify-center md:min-h-0">
       <svg aria-hidden className="tint absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
         <path d="M0 50 H100" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" className="flow hidden md:block" />
         <path d="M50 0 V100" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" className="flow md:hidden" />
       </svg>
-      <div className="relative">{children}</div>
-      {n && <Num n={n} className="tint absolute left-[calc(50%+3rem)] top-1/2 -translate-y-1/2 bg-background md:left-1/2 md:top-[calc(50%-4.5rem)] md:-translate-x-1/2" />}
+      {children}
+      {n && <Num n={n} className="tint absolute right-1 top-3 bg-background md:left-3 md:right-auto md:top-1" />}
     </div>
   );
 }
@@ -57,7 +58,7 @@ function Box({ title, note, n, children }: { title: string; note: string; n?: nu
 
 function Drawing({ open }: { open: boolean }) {
   return (
-    <div className="grid px-5 py-7 md:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] md:px-7 md:py-9">
+    <div className="grid px-5 py-7 md:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)] md:px-7 md:py-9">
       <Box title="Your device" note="You are here">
         {ITEMS.map(({ icon: Icon, name, open: plain, shut }) => (
           <li key={name} className="flex h-14 items-center gap-3 border-b last:border-b-0">
@@ -70,7 +71,7 @@ function Drawing({ open }: { open: boolean }) {
         ))}
       </Box>
       <Run n={1}>
-        <div className="bg-background px-1 py-1.5"><Padlock open={open} /></div>
+        <Scene3D name="padlock" state={open ? "open" : "shut"} className="h-52 w-full md:h-60" fallback={<div className="bg-background px-1 py-1.5"><Padlock open={open} /></div>} />
       </Run>
       <Box title="Kryptes storage" note="Our side" n={2}>
         {ITEMS.map(({ name, shut }) => (

@@ -79,7 +79,6 @@
 @keyframes kl-flow { to { stroke-dashoffset: -12; } }
 .kl .settle { animation: kl-settle 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes kl-settle { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
-.kl .hatch { background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 7px); }
 
 @media (prefers-reduced-motion: reduce) {
   .kl *, .kl *::before, .kl *::after { animation: none !important; transition: none !important; }

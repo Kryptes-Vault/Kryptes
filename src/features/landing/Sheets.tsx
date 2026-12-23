@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { lock, totp, unlock, type Locked } from "./demoCrypto";
+import { Scene3D } from "./three/Scene3D";
 import { Head, Num, Panel, Sheet } from "./sheet";
 
 /* ------------------------------------------------------------ S-01 */
@@ -18,11 +19,14 @@ const AREAS = [
 export function VaultSheet() {
   return (
     <Sheet id="vault" tone="white" title="Vault schedule">
-      <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <Head title="One vault, instead of six places to look.">
-          Your passport is in a chat, your card is in a photo, your codes are on an old phone. Kryptes gives each of them a
-          fixed place.
-        </Head>
+      <div className="grid items-start gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <div>
+          <Head title="One vault, instead of six places to look.">
+            Your passport is in a chat, your card is in a photo, your codes are on an old phone. Kryptes gives each of them a
+            fixed place.
+          </Head>
+          <Scene3D name="gather" className="mt-6 h-[300px] md:h-[360px]" />
+        </div>
         <div className="border bg-card">
           <div className="hidden grid-cols-[8.5rem_1fr_1fr] gap-4 border-b line-strong px-4 py-3 sm:grid">
             {["Area", "What you keep", "What you do"].map((h) => <span key={h} className="caps text-muted-foreground">{h}</span>)}
@@ -52,7 +56,7 @@ const STAGES = [
 ];
 
 /** Encrypts whatever the visitor types, for real, in their own browser */
-function TryLock() {
+function TryLock({ onSafe }: { onSafe: (state: string) => void }) {
   const [secret, setSecret] = useState("maple-Train-72-orbit");
   const [password, setPassword] = useState("correct horse");
   const [locked, setLocked] = useState<Locked | null>(null);
@@ -64,10 +68,13 @@ function TryLock() {
     setLocked(await lock(secret, password));
     setAttempt("");
     setResult(null);
+    onSafe("shut");
   };
   const doOpen = async (e: FormEvent) => {
     e.preventDefault();
     const plain = await unlock(locked!, attempt);
+    if (plain === null) onSafe("shut");
+    onSafe(plain === null ? "refused" : "open");
     setResult(plain === null ? { ok: false, text: "Wrong password. It stays shut." } : { ok: true, text: plain });
   };
 
@@ -113,13 +120,17 @@ function TryLock() {
 }
 
 export function PasswordsSheet() {
+  const [safe, setSafe] = useState("ajar");
   return (
     <Sheet id="passwords" tone="orange" title="Passwords">
-      <Head title="Locked before it leaves your device.">
-        Your master password never comes to us, so we can't open your logins. Neither can anyone who breaks into our
-        storage. Try it below.
-      </Head>
-      <ol data-sheet="white" className="mt-12 grid border sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-center gap-8 [&>*]:min-w-0 lg:grid-cols-2">
+        <Head title="Locked before it leaves your device.">
+          Your master password never comes to us, so we can't open your logins. Neither can anyone who breaks into our
+          storage. Try it below and watch the safe.
+        </Head>
+        <Scene3D name="safe" state={safe} className="h-[320px] md:h-[400px] lg:-mt-14" />
+      </div>
+      <ol data-sheet="white" className="mt-8 grid border sm:grid-cols-2 lg:grid-cols-4">
         {STAGES.map((s, i) => (
           <li key={s.name} className="border-b p-5 last:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
             <div className="flex items-center gap-2.5 font-semibold"><Num n={i + 1} className="tint" />{s.name}</div>
@@ -127,7 +138,7 @@ export function PasswordsSheet() {
           </li>
         ))}
       </ol>
-      <TryLock />
+      <TryLock onSafe={setSafe} />
     </Sheet>
   );
 }
@@ -141,6 +152,29 @@ const DOCS = [
   { name: "Health insurance", tags: "policy medical", type: "PDF", size: "410 KB" },
   { name: "Rent agreement", tags: "home contract", type: "PDF", size: "690 KB" },
 ];
+
+/** Shown until the 3D folder is ready */
+function PageDrawing({ doc }: { doc?: (typeof DOCS)[number] }) {
+  return (
+    <svg viewBox="0 0 300 250" className="h-[280px] max-w-full" role="img" aria-label={doc ? `Drawing of ${doc.name}` : "Empty page"}>
+      <path d="M75 12 H195 L235 52 V232 H75 Z" fill="hsl(var(--card))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
+      <path d="M195 12 V52 H235" fill="hsl(var(--accent))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
+      {doc && (
+        <g key={doc.name} className="settle">
+          <text x={93} y={84} fontSize={doc.name.length > 15 ? 13.5 : 16} fontWeight={700} fill="hsl(var(--foreground))">{doc.name}</text>
+          <rect x={93} y={100} width={42} height={50} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+          <circle cx={114} cy={118} r={8} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+          <path d="M99 147 a15 13 0 0 1 30 0" fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+          {[106, 120, 134, 148, 172, 186, 200].map((y, i) => (
+            <path key={y} d={`M${i < 4 ? 147 : 93} ${y} H${[217, 205, 217, 190, 217, 217, 170][i]}`} stroke="hsl(var(--strong))" strokeWidth={2} />
+          ))}
+        </g>
+      )}
+      <path d="M52 12 V232 M46 12 H58 M46 232 H58" stroke="hsl(var(--strong))" strokeWidth={1} />
+      <text x={44} y={122} fontSize={11} textAnchor="middle" transform="rotate(-90 44 122)" className="mono" fill="hsl(var(--muted-foreground))">{doc?.size ?? ""}</text>
+    </svg>
+  );
+}
 
 function DocumentFinder() {
   const [query, setQuery] = useState("");
@@ -177,24 +211,8 @@ function DocumentFinder() {
         </div>
       </Panel>
       <Panel label="Selected document">
-        <div className="grid place-items-center px-5 py-8">
-          <svg viewBox="0 0 300 250" className="w-full max-w-[340px]" role="img" aria-label={doc ? `Drawing of ${doc.name}` : "Empty page"}>
-            <path d="M75 12 H195 L235 52 V232 H75 Z" fill="hsl(var(--card))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
-            <path d="M195 12 V52 H235" fill="hsl(var(--accent))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
-            {doc && (
-              <g key={doc.name} className="settle">
-                <text x={93} y={84} fontSize={doc.name.length > 15 ? 13.5 : 16} fontWeight={700} fill="hsl(var(--foreground))">{doc.name}</text>
-                <rect x={93} y={100} width={42} height={50} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
-                <circle cx={114} cy={118} r={8} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
-                <path d="M99 147 a15 13 0 0 1 30 0" fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
-                {[106, 120, 134, 148, 172, 186, 200].map((y, i) => (
-                  <path key={y} d={`M${i < 4 ? 147 : 93} ${y} H${[217, 205, 217, 190, 217, 217, 170][i]}`} stroke="hsl(var(--strong))" strokeWidth={2} />
-                ))}
-              </g>
-            )}
-            <path d="M52 12 V232 M46 12 H58 M46 232 H58" stroke="hsl(var(--strong))" strokeWidth={1} />
-            <text x={44} y={122} fontSize={11} textAnchor="middle" transform="rotate(-90 44 122)" className="mono" fill="hsl(var(--muted-foreground))">{doc?.size ?? ""}</text>
-          </svg>
+        <div className="px-3 py-4">
+          <Scene3D name="folder" state={doc?.name ?? ""} className="h-[330px] w-full" fallback={<PageDrawing doc={doc} />} />
         </div>
         <p className="border-t px-4 py-4 text-[15px] leading-relaxed text-muted-foreground md:px-5">
           Previews open on your device after it unlocks the file. You can save a copy in another format too.
@@ -217,6 +235,33 @@ export function DocumentsSheet() {
 }
 
 /* ------------------------------------------------------------ S-04 */
+
+/** Shown until the 3D cards are ready */
+function FlatCard({ shown }: { shown: boolean }) {
+  return (
+    <div className="relative w-[84%] max-w-[400px]">
+      <div aria-hidden className="absolute inset-0 -translate-y-4 translate-x-4 rounded-2xl border border-foreground" />
+      <div aria-hidden className="absolute inset-0 -translate-y-2 translate-x-2 rounded-2xl border border-foreground bg-card" />
+      <div data-sheet="orange" className="relative flex aspect-[1.586] flex-col justify-between rounded-2xl p-[6%]">
+        <div className="flex items-start justify-between">
+          <span className="text-lg font-bold">Everyday debit</span>
+          <svg viewBox="0 0 44 34" className="h-9 w-11" aria-hidden>
+            <rect x={1} y={1} width={42} height={32} rx={5} fill="none" stroke="currentColor" strokeWidth={2} />
+            <path d="M1 12 H15 V22 H1 M43 12 H29 V22 H43 M15 12 V1 M29 12 V1 M15 22 V33 M29 22 V33" fill="none" stroke="currentColor" strokeWidth={2} />
+          </svg>
+        </div>
+        <p className="mono whitespace-nowrap text-[clamp(0.85rem,4.4vw,1.35rem)] font-semibold lg:text-[clamp(0.85rem,1.6vw,1.35rem)]">
+          {shown ? "4111 1111 1111 1111" : "•••• •••• •••• 1111"}
+        </p>
+        <dl className="flex gap-8 text-sm">
+          {[["Name", "A. Sharma"], ["Expires", shown ? "08/29" : "••/••"], ["CVV", shown ? "123" : "•••"]].map(([k, v]) => (
+            <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="mt-0.5 font-semibold">{v}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
 
 export function CardsSheet() {
   const [shown, setShown] = useState(false);
@@ -254,29 +299,10 @@ export function CardsSheet() {
             </button>
           }
         >
-          <div className="px-5 py-10 sm:px-10 sm:py-14">
-            <div className="relative mx-auto max-w-[430px]">
-              <div aria-hidden className="absolute inset-0 -translate-y-4 translate-x-4 rounded-2xl border border-foreground" />
-              <div aria-hidden className="absolute inset-0 -translate-y-2 translate-x-2 rounded-2xl border border-foreground bg-card" />
-              <div data-sheet="orange" className="relative flex aspect-[1.586] flex-col justify-between rounded-2xl p-[6%]">
-                <div className="flex items-start justify-between">
-                  <span className="text-lg font-bold">Everyday debit</span>
-                  <svg viewBox="0 0 44 34" className="h-9 w-11" aria-hidden>
-                    <rect x={1} y={1} width={42} height={32} rx={5} fill="none" stroke="currentColor" strokeWidth={2} />
-                    <path d="M1 12 H15 V22 H1 M43 12 H29 V22 H43 M15 12 V1 M29 12 V1 M15 22 V33 M29 22 V33" fill="none" stroke="currentColor" strokeWidth={2} />
-                  </svg>
-                </div>
-                <p aria-live="polite" className="mono whitespace-nowrap text-[clamp(0.85rem,4.4vw,1.35rem)] font-semibold lg:text-[clamp(0.85rem,1.6vw,1.35rem)]">
-                  {shown ? "4111 1111 1111 1111" : "•••• •••• •••• 1111"}
-                </p>
-                <dl className="flex gap-8 text-sm">
-                  {[["Name", "A. Sharma"], ["Expires", shown ? "08/29" : "••/••"], ["CVV", shown ? "123" : "•••"]].map(([k, v]) => (
-                    <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="mt-0.5 font-semibold">{v}</dd></div>
-                  ))}
-                </dl>
-              </div>
-            </div>
-          </div>
+          <Scene3D name="cards" state={shown ? "shown" : ""} className="h-[320px] sm:h-[400px]" fallback={<FlatCard shown={shown} />} />
+          <p aria-live="polite" className="sr-only">
+            {shown ? "Number 4111 1111 1111 1111, expires 08/29, CVV 123" : "Card ending 1111, details hidden"}
+          </p>
           <p className="border-t px-4 py-3 text-sm text-muted-foreground">A test number, not a real card. In this demo it hides again after 8 seconds.</p>
         </Panel>
       </div>
@@ -300,11 +326,14 @@ export function FinanceSheet() {
   const out = SPENT.reduce((sum, s) => sum + s.amount, 0);
   return (
     <Sheet id="finance" tone="white" title="Finance" building>
-      <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <Head title="See where the month went.">
-          Add a bank statement and Kryptes sorts it into what came in, what went out and what is left, next to the accounts
-          it came from.
-        </Head>
+      <div className="grid items-start gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <div>
+          <Head title="See where the month went.">
+            Add a bank statement and Kryptes sorts it into what came in, what went out and what is left, next to the
+            accounts it came from.
+          </Head>
+          <Scene3D name="money" className="mt-6 h-[280px] md:h-[330px]" />
+        </div>
         <Panel label="Example month">
           <dl className="grid grid-cols-3 border-b">
             {[["In", MONEY_IN], ["Out", out], ["Left", MONEY_IN - out]].map(([k, v]) => (
@@ -359,10 +388,13 @@ export function CodesSheet() {
   return (
     <Sheet id="codes" tone="orange" title="2FA codes" building>
       <div className="grid items-center gap-12 [&>*]:min-w-0 lg:grid-cols-2">
-        <Head title="The code sits beside the login.">
-          Move your codes from Google Authenticator, Microsoft Authenticator, Authy or Apple Passwords, and stop hunting for
-          the phone they are on.
-        </Head>
+        <div>
+          <Head title="The code sits beside the login.">
+            Move your codes from Google Authenticator, Microsoft Authenticator, Authy or Apple Passwords, and stop hunting
+            for the phone they are on.
+          </Head>
+          <Scene3D name="phone" state={`${codes[0] ?? ""} ${left}`} className="mt-6 h-[360px] md:h-[440px]" />
+        </div>
         <Panel label="Example accounts, live codes">
           <div className="grid items-center gap-2 p-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
             <svg viewBox="0 0 200 200" className="tint mx-auto w-40 sm:w-full" role="img" aria-label="Dial counting down to the next set of codes">
@@ -427,13 +459,15 @@ export function SharingSheet() {
             <span className={cn("break-all", state === 2 && "line-through")}>kryptes.app/share/7f3a</span>
             <span className={cn("tint break-all font-semibold", state === 2 && "line-through")}>#Qm9v-kLx2-T8dE</span>
           </div>
-          <div className={cn("relative grid min-h-[17rem] place-items-center px-5 py-10 text-center", state === 2 && "tint")}>
-            {state === 2 && <span aria-hidden className="hatch absolute inset-0 opacity-25" />}
-            <div key={state} aria-live="polite" className="settle relative max-w-sm bg-card px-5 py-4 text-foreground">
-              {state === 0 && <Lock aria-hidden className="tint mx-auto h-9 w-9" />}
-              {state === 1 && <LockOpen aria-hidden className="tint mx-auto h-9 w-9" />}
-              {state === 2 && <Flame aria-hidden className="tint mx-auto h-9 w-9" />}
-              <h3 className="mt-4 text-xl font-bold">{s.title}</h3>
+          <div className="px-5 pb-7 pt-3 text-center">
+            <Scene3D
+              name="letter"
+              state={String(state)}
+              className="h-[300px]"
+              fallback={state === 0 ? <Lock className="tint h-9 w-9" /> : state === 1 ? <LockOpen className="tint h-9 w-9" /> : <Flame className="tint h-9 w-9" />}
+            />
+            <div key={state} aria-live="polite" className="settle mx-auto min-h-[5.5rem] max-w-sm">
+              <h3 className="text-xl font-bold">{s.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.body}</p>
             </div>
           </div>
@@ -469,11 +503,14 @@ export const REPO = "https://github.com/Kryptes-Vault/Kryptes";
 export function TrustSheet() {
   return (
     <Sheet id="trust" tone="orange" title="Who can read what">
-      <Head title="Who can read what, in plain words.">
-        Not everything in Kryptes is locked the same way. This table says where each thing is locked and whether we could
-        open it.
-      </Head>
-      <div data-sheet="white" className="mt-12 border">
+      <div className="grid items-center gap-8 [&>*]:min-w-0 lg:grid-cols-2">
+        <Head title="Who can read what, in plain words.">
+          Not everything in Kryptes is locked the same way. This table says where each thing is locked and whether we could
+          open it.
+        </Head>
+        <Scene3D name="shield" className="h-[300px] md:h-[380px] lg:-mt-14" />
+      </div>
+      <div data-sheet="white" className="mt-8 border">
         <div className="hidden grid-cols-3 gap-4 border-b border-foreground px-5 py-3 sm:grid">
           {["What", "Where it is locked", "Could Kryptes read it?"].map((h) => <span key={h} className="caps text-muted-foreground">{h}</span>)}
         </div>
