@@ -119,10 +119,10 @@ export function PasswordsSheet() {
         Your master password never comes to us, so we can't open your logins. Neither can anyone who breaks into our
         storage. Try it below.
       </Head>
-      <ol className="mt-12 grid border bg-background/40 sm:grid-cols-2 lg:grid-cols-4">
+      <ol data-sheet="white" className="mt-12 grid border sm:grid-cols-2 lg:grid-cols-4">
         {STAGES.map((s, i) => (
           <li key={s.name} className="border-b p-5 last:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
-            <div className="flex items-center gap-2.5 font-semibold"><Num n={i + 1} />{s.name}</div>
+            <div className="flex items-center gap-2.5 font-semibold"><Num n={i + 1} className="tint" />{s.name}</div>
             <p className="mt-3 text-[15px] leading-snug text-muted-foreground">{s.what}</p>
           </li>
         ))}
@@ -235,10 +235,10 @@ export function CardsSheet() {
           <Head title="Your card is ready. Its number stays hidden.">
             Keep debit cards, credit cards and bank accounts together. Numbers are masked until you ask for one.
           </Head>
-          <ul className="mt-9 border bg-card">
+          <ul data-sheet="white" className="mt-9 border">
             {[["HDFC Bank", "Savings, ending 4021"], ["State Bank of India", "Savings, ending 7788"], ["ICICI Bank", "Salary, ending 1935"]].map(([bank, account]) => (
               <li key={bank} className="flex items-center gap-3.5 border-b px-4 py-3.5 last:border-b-0">
-                <Landmark aria-hidden className="h-5 w-5 shrink-0" />
+                <Landmark aria-hidden className="tint h-5 w-5 shrink-0" />
                 <span className="font-semibold">{bank}</span>
                 <span className="ml-auto text-right text-sm text-muted-foreground">{account}</span>
               </li>
@@ -258,10 +258,10 @@ export function CardsSheet() {
             <div className="relative mx-auto max-w-[430px]">
               <div aria-hidden className="absolute inset-0 -translate-y-4 translate-x-4 rounded-2xl border border-foreground" />
               <div aria-hidden className="absolute inset-0 -translate-y-2 translate-x-2 rounded-2xl border border-foreground bg-card" />
-              <div className="relative flex aspect-[1.586] flex-col justify-between rounded-2xl bg-white p-[6%] text-[#1f0d05]">
+              <div data-sheet="orange" className="relative flex aspect-[1.586] flex-col justify-between rounded-2xl p-[6%]">
                 <div className="flex items-start justify-between">
                   <span className="text-lg font-bold">Everyday debit</span>
-                  <svg viewBox="0 0 44 34" className="h-9 w-11 text-[#c2410c]" aria-hidden>
+                  <svg viewBox="0 0 44 34" className="h-9 w-11" aria-hidden>
                     <rect x={1} y={1} width={42} height={32} rx={5} fill="none" stroke="currentColor" strokeWidth={2} />
                     <path d="M1 12 H15 V22 H1 M43 12 H29 V22 H43 M15 12 V1 M29 12 V1 M15 22 V33 M29 22 V33" fill="none" stroke="currentColor" strokeWidth={2} />
                   </svg>
@@ -271,7 +271,7 @@ export function CardsSheet() {
                 </p>
                 <dl className="flex gap-8 text-sm">
                   {[["Name", "A. Sharma"], ["Expires", shown ? "08/29" : "••/••"], ["CVV", shown ? "123" : "•••"]].map(([k, v]) => (
-                    <div key={k}><dt className="text-[#6b4a3a]">{k}</dt><dd className="mt-0.5 font-semibold">{v}</dd></div>
+                    <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="mt-0.5 font-semibold">{v}</dd></div>
                   ))}
                 </dl>
               </div>
@@ -365,13 +365,13 @@ export function CodesSheet() {
         </Head>
         <Panel label="Example accounts, live codes">
           <div className="grid items-center gap-2 p-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
-            <svg viewBox="0 0 200 200" className="mx-auto w-40 sm:w-full" role="img" aria-label="Dial counting down to the next set of codes">
+            <svg viewBox="0 0 200 200" className="tint mx-auto w-40 sm:w-full" role="img" aria-label="Dial counting down to the next set of codes">
               {Array.from({ length: 30 }, (_, i) => (
                 <path key={i} d="M100 8 V26" stroke="currentColor" strokeWidth={i < left ? 6 : 1.5} opacity={i < left ? 1 : 0.6} transform={`rotate(${i * 12} 100 100)`} />
               ))}
               <circle cx={100} cy={100} r={62} fill="none" stroke="hsl(var(--border))" />
               <text x={100} y={111} textAnchor="middle" fontSize={44} fontWeight={800} fill="currentColor">{left}</text>
-              <text x={100} y={132} textAnchor="middle" fontSize={13} fill="currentColor">seconds</text>
+              <text x={100} y={132} textAnchor="middle" fontSize={13} fill="currentColor">{left === 1 ? "second" : "seconds"}</text>
             </svg>
             <ul className="border-t">
               {ACCOUNTS.map((a, i) => (
@@ -473,7 +473,7 @@ export function TrustSheet() {
         Not everything in Kryptes is locked the same way. This table says where each thing is locked and whether we could
         open it.
       </Head>
-      <div className="mt-12 border bg-card">
+      <div data-sheet="white" className="mt-12 border">
         <div className="hidden grid-cols-3 gap-4 border-b border-foreground px-5 py-3 sm:grid">
           {["What", "Where it is locked", "Could Kryptes read it?"].map((h) => <span key={h} className="caps text-muted-foreground">{h}</span>)}
         </div>
@@ -482,14 +482,14 @@ export function TrustSheet() {
             <li key={l.what} className="grid gap-x-4 gap-y-1.5 border-b px-5 py-5 last:border-b-0 sm:grid-cols-3">
               <span className="text-lg font-semibold">{l.what}</span>
               <span className="text-muted-foreground">{l.where}</span>
-              <span className="font-semibold"><span className="font-normal text-muted-foreground sm:hidden">Could Kryptes read it? </span>{l.us}</span>
+              <span className="tint font-semibold"><span className="font-normal text-muted-foreground sm:hidden">Could Kryptes read it? </span>{l.us}</span>
             </li>
           ))}
         </ul>
       </div>
-      <dl className="mt-12 grid border-l border-t md:grid-cols-2">
+      <dl data-sheet="white" className="mt-6 grid border-l border-t md:grid-cols-2">
         {FAQ.map(([q, a]) => (
-          <div key={q} className="border-b border-r bg-background/40 p-5 md:p-6">
+          <div key={q} className="border-b border-r p-5 md:p-6">
             <dt className="text-lg font-semibold leading-snug">{q}</dt>
             <dd className="mt-2 max-w-[56ch] leading-relaxed text-muted-foreground">{a}</dd>
           </div>

@@ -94,7 +94,7 @@ export function SignUp() {
         <p className="mt-1 text-sm text-muted-foreground">Start with one password or one document.</p>
       </div>
       <button type="button" className="btn btn-line" disabled={busy} onClick={google}>
-        <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-white text-[13px] font-bold text-[#c2410c]">G</span>
+        <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-[hsl(var(--tint))] text-[13px] font-bold text-white">G</span>
         Continue with Google
       </button>
       <div className="flex items-center gap-3">
@@ -117,7 +117,7 @@ export function SignUp() {
           </div>
         </div>
         <label className="flex items-start gap-2.5 text-[13px] leading-snug text-muted-foreground">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-px h-[18px] w-[18px] shrink-0 accent-white" />
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-px h-[18px] w-[18px] shrink-0 accent-[hsl(var(--tint))]" />
           <span>
             I agree to the <Link to="/terms" className="underline underline-offset-4">Terms</Link> and{" "}
             <Link to="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.

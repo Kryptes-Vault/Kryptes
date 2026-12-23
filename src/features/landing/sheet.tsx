@@ -43,10 +43,10 @@ export function Head({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-/** A framed drawing with a caption strip. `action` sits at the right of the strip. */
+/** A white framed box with a caption strip, on either colour of sheet. `action` sits at the right of the strip. */
 export function Panel({ label, action, children, className }: { label: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("min-w-0 border bg-card", className)}>
+    <div data-sheet="white" className={cn("min-w-0 border", className)}>
       <div className="flex min-h-[3.25rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2">
         <span className="caps text-muted-foreground">{label}</span>
         {action}
@@ -64,7 +64,7 @@ export function Sheet({ id, tone, title, building, children }: { id: SheetId; to
       <div className="mx-auto max-w-7xl px-5 pb-10 pt-20 md:px-10 md:pb-12 md:pt-28">
         {children}
         <div className="mt-14 flex justify-end">
-          <div className={cn("grid w-full border bg-card", building ? "max-w-[480px] grid-cols-[minmax(0,1fr)_116px_76px]" : "max-w-[380px] grid-cols-[minmax(0,1fr)_84px]")}>
+          <div data-sheet="white" className={cn("grid w-full border", building ? "max-w-[480px] grid-cols-[minmax(0,1fr)_116px_76px]" : "max-w-[380px] grid-cols-[minmax(0,1fr)_84px]")}>
             <Cell k="Title" className="border-b-0 border-r">{title}</Cell>
             {building && <Cell k="Status" className="border-b-0 border-r">In progress</Cell>}
             <Cell k="Sheet" className="border-b-0">{no}</Cell>

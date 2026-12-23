@@ -14,7 +14,7 @@ const ITEMS = [
 /** Padlock K1. The shackle swings on its left leg. */
 function Padlock({ open }: { open: boolean }) {
   return (
-    <svg viewBox="0 0 64 72" className="h-16 w-14 overflow-visible" aria-hidden>
+    <svg viewBox="0 0 64 72" className="tint h-16 w-14 overflow-visible" aria-hidden>
       <path
         d="M18 34 V20 a14 14 0 0 1 28 0 V34"
         fill="none" stroke="currentColor" strokeWidth={3.5}
@@ -32,12 +32,12 @@ function Padlock({ open }: { open: boolean }) {
 function Run({ children, n }: { children?: React.ReactNode; n?: number }) {
   return (
     <div className="relative flex min-h-[3.5rem] flex-col items-center justify-center md:min-h-0">
-      <svg aria-hidden className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+      <svg aria-hidden className="tint absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
         <path d="M0 50 H100" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" className="flow hidden md:block" />
         <path d="M50 0 V100" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" className="flow md:hidden" />
       </svg>
       <div className="relative">{children}</div>
-      {n && <Num n={n} className="absolute left-[calc(50%+3rem)] top-1/2 -translate-y-1/2 bg-background md:left-1/2 md:top-[calc(50%-4.5rem)] md:-translate-x-1/2" />}
+      {n && <Num n={n} className="tint absolute left-[calc(50%+3rem)] top-1/2 -translate-y-1/2 bg-background md:left-1/2 md:top-[calc(50%-4.5rem)] md:-translate-x-1/2" />}
     </div>
   );
 }
@@ -50,7 +50,7 @@ function Box({ title, note, n, children }: { title: string; note: string; n?: nu
         <div className="mt-0.5 text-base font-semibold">{title}</div>
         <ul className="mt-3 border-t">{children}</ul>
       </div>
-      {n && <Num n={n} className="absolute -right-3 -top-3 bg-background" />}
+      {n && <Num n={n} className="tint absolute -right-3 -top-3 bg-background" />}
     </div>
   );
 }
@@ -61,7 +61,7 @@ function Drawing({ open }: { open: boolean }) {
       <Box title="Your device" note="You are here">
         {ITEMS.map(({ icon: Icon, name, open: plain, shut }) => (
           <li key={name} className="flex h-14 items-center gap-3 border-b last:border-b-0">
-            <Icon aria-hidden className="h-4 w-4 shrink-0" />
+            <Icon aria-hidden className="tint h-4 w-4 shrink-0" />
             <span className="min-w-0">
               <span className="block text-[13px] text-muted-foreground">{name}</span>
               <span key={String(open)} className={cn("settle block truncate text-sm", open ? "font-semibold" : "mono text-[12px]")}>{open ? plain : shut}</span>
@@ -75,7 +75,7 @@ function Drawing({ open }: { open: boolean }) {
       <Box title="Kryptes storage" note="Our side" n={2}>
         {ITEMS.map(({ name, shut }) => (
           <li key={name} className="flex h-14 items-center gap-3 border-b last:border-b-0">
-            <Lock aria-hidden className="h-4 w-4 shrink-0" />
+            <Lock aria-hidden className="tint h-4 w-4 shrink-0" />
             <span className="mono truncate text-[12px]">{shut}</span>
           </li>
         ))}
@@ -130,7 +130,7 @@ export function Cover() {
                 locked on your device before they reach us.
               </p>
 
-              <div className="mt-7 border bg-background/40">
+              <div data-sheet="white" className="mt-7 border">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
                   <span className="caps text-muted-foreground">Example vault</span>
                   <button type="button" aria-pressed={open} onClick={() => setOpen((v) => !v)} className="btn btn-sm">
@@ -151,7 +151,7 @@ export function Cover() {
               </ol>
             </div>
 
-            <aside id="signup" className="flex scroll-mt-14 flex-col border-t bg-card lg:border-l lg:border-t-0">
+            <aside id="signup" data-sheet="white" className="relative flex scroll-mt-14 flex-col">
               <div className="grid grid-cols-2">
                 <Cell k="Project" className="border-r">Your vault</Cell>
                 <Cell k="Owner">You</Cell>
