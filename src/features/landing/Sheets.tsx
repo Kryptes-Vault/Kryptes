@@ -1,0 +1,500 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, RotateCcw, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { lock, totp, unlock, type Locked } from "./demoCrypto";
+import { Head, Num, Panel, Sheet } from "./sheet";
+
+/* ------------------------------------------------------------ S-01 */
+
+const AREAS = [
+  { area: "Passwords", keep: "Logins for every site and app", does: "Save, generate and copy them" },
+  { area: "Documents", keep: "PDF, PNG, JPG and WebP files", does: "Search, preview, convert and download them" },
+  { area: "Cards and banks", keep: "Debit and credit cards, bank accounts", does: "Look one up, hidden until you ask" },
+  { area: "Finance", keep: "Bank statements", does: "See what came in and where it went" },
+  { area: "2FA codes", keep: "Google, Microsoft, Authy and Apple codes", does: "Read the current code beside its login" },
+  { area: "Sharing", keep: "One secret at a time", does: "Send a link that works once" },
+];
+
+export function VaultSheet() {
+  return (
+    <Sheet id="vault" tone="white" title="Vault schedule">
+      <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <Head title="One vault, instead of six places to look.">
+          Your passport is in a chat, your card is in a photo, your codes are on an old phone. Kryptes gives each of them a
+          fixed place.
+        </Head>
+        <div className="border bg-card">
+          <div className="hidden grid-cols-[8.5rem_1fr_1fr] gap-4 border-b line-strong px-4 py-3 sm:grid">
+            {["Area", "What you keep", "What you do"].map((h) => <span key={h} className="caps text-muted-foreground">{h}</span>)}
+          </div>
+          <ul>
+            {AREAS.map((a) => (
+              <li key={a.area} className="grid gap-x-4 gap-y-1 border-b px-4 py-4 text-[15px] leading-snug last:border-b-0 sm:grid-cols-[8.5rem_1fr_1fr]">
+                <span className="font-semibold">{a.area}</span>
+                <span className="text-muted-foreground">{a.keep}</span>
+                <span>{a.does}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-02 */
+
+const STAGES = [
+  { name: "Type", what: "You save a login on your device" },
+  { name: "Lock", what: "Your master password makes the key" },
+  { name: "Store", what: "Only the scrambled version is sent" },
+  { name: "Unlock", what: "Your device turns it back" },
+];
+
+/** Encrypts whatever the visitor types, for real, in their own browser */
+function TryLock() {
+  const [secret, setSecret] = useState("maple-Train-72-orbit");
+  const [password, setPassword] = useState("correct horse");
+  const [locked, setLocked] = useState<Locked | null>(null);
+  const [attempt, setAttempt] = useState("");
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const doLock = async (e: FormEvent) => {
+    e.preventDefault();
+    setLocked(await lock(secret, password));
+    setAttempt("");
+    setResult(null);
+  };
+  const doOpen = async (e: FormEvent) => {
+    e.preventDefault();
+    const plain = await unlock(locked!, attempt);
+    setResult(plain === null ? { ok: false, text: "Wrong password. It stays shut." } : { ok: true, text: plain });
+  };
+
+  return (
+    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <Panel label="Your side: lock something">
+        <form onSubmit={doLock} className="grid gap-4 p-4 md:p-5">
+          <label className="grid gap-1.5 text-sm font-medium" htmlFor="kl-secret">
+            Anything you like
+            <input id="kl-secret" className="field" required maxLength={80} autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium" htmlFor="kl-master">
+            A made-up master password
+            <input id="kl-master" className="field" required maxLength={80} autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <button className="btn justify-self-start"><Lock className="h-4 w-4" /> Lock it</button>
+          <p className="text-sm text-muted-foreground">This runs in your browser. Nothing you type here is sent anywhere.</p>
+        </form>
+      </Panel>
+      <Panel label="Our side: what we would store">
+        <div className="grid gap-4 p-4 md:p-5">
+          <div className="relative min-h-[6.5rem] border border-foreground bg-background p-3">
+            {locked ? (
+              <p key={locked.shown} className="settle mono break-all text-[13px] leading-relaxed">{locked.shown}</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nothing yet. Lock something on your side.</p>
+            )}
+          </div>
+          <form onSubmit={doOpen} className="grid gap-1.5">
+            <label htmlFor="kl-try" className="text-sm font-medium">Try to open it</label>
+            <div className="flex gap-2">
+              <input id="kl-try" className="field" required disabled={!locked} autoComplete="off" placeholder="Master password" value={attempt} onChange={(e) => setAttempt(e.target.value)} />
+              <button className="btn btn-line shrink-0" disabled={!locked}><LockOpen className="h-4 w-4" /> Open</button>
+            </div>
+          </form>
+          <p aria-live="polite" className="min-h-[1.5rem] text-[15px] font-semibold">
+            {result && <span className="break-all">{result.ok ? `It says: ${result.text}` : result.text}</span>}
+          </p>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+export function PasswordsSheet() {
+  return (
+    <Sheet id="passwords" tone="orange" title="Passwords">
+      <Head title="Locked before it leaves your device.">
+        Your master password never comes to us, so we can't open your logins. Neither can anyone who breaks into our
+        storage. Try it below.
+      </Head>
+      <ol className="mt-12 grid border bg-background/40 sm:grid-cols-2 lg:grid-cols-4">
+        {STAGES.map((s, i) => (
+          <li key={s.name} className="border-b p-5 last:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
+            <div className="flex items-center gap-2.5 font-semibold"><Num n={i + 1} />{s.name}</div>
+            <p className="mt-3 text-[15px] leading-snug text-muted-foreground">{s.what}</p>
+          </li>
+        ))}
+      </ol>
+      <TryLock />
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-03 */
+
+const DOCS = [
+  { name: "Passport", tags: "identity travel", type: "PDF", size: "1.2 MB" },
+  { name: "Driving licence", tags: "identity car", type: "JPG", size: "840 KB" },
+  { name: "Degree certificate", tags: "education college", type: "PNG", size: "2.1 MB" },
+  { name: "Health insurance", tags: "policy medical", type: "PDF", size: "410 KB" },
+  { name: "Rent agreement", tags: "home contract", type: "PDF", size: "690 KB" },
+];
+
+function DocumentFinder() {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState("Passport");
+  const found = useMemo(() => DOCS.filter((d) => `${d.name} ${d.tags}`.toLowerCase().includes(query.trim().toLowerCase())), [query]);
+  const doc = found.find((d) => d.name === picked) ?? found[0];
+  return (
+    <div className="mt-12 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <Panel label="Example documents">
+        <div className="p-4 md:p-5">
+          <label className="relative block">
+            <span className="sr-only">Search the example documents</span>
+            <Search aria-hidden className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input className="field !pl-10" placeholder='Try "identity" or "rent"' value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <ul className="mt-4 min-h-[17.5rem] border-t">
+            {found.map((d) => (
+              <li key={d.name} className="border-b">
+                <button
+                  type="button"
+                  onClick={() => setPicked(d.name)}
+                  aria-pressed={d === doc}
+                  className={cn("flex h-14 w-full items-center gap-3 border-l-[3px] px-3 text-left transition-colors hover:bg-accent", d === doc ? "border-l-[hsl(var(--tint))] bg-accent" : "border-l-transparent")}
+                >
+                  <FileText aria-hidden className="tint h-5 w-5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{d.name}</span>
+                  <span className="mono text-[12px] text-muted-foreground">{d.type}</span>
+                  <span className="mono w-16 text-right text-[12px] text-muted-foreground">{d.size}</span>
+                </button>
+              </li>
+            ))}
+            {!found.length && <li className="px-3 py-5 text-[15px] text-muted-foreground">No example matches that. Try "policy".</li>}
+          </ul>
+        </div>
+      </Panel>
+      <Panel label="Selected document">
+        <div className="grid place-items-center px-5 py-8">
+          <svg viewBox="0 0 300 250" className="w-full max-w-[340px]" role="img" aria-label={doc ? `Drawing of ${doc.name}` : "Empty page"}>
+            <path d="M75 12 H195 L235 52 V232 H75 Z" fill="hsl(var(--card))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
+            <path d="M195 12 V52 H235" fill="hsl(var(--accent))" stroke="hsl(var(--foreground))" strokeWidth={1.75} />
+            {doc && (
+              <g key={doc.name} className="settle">
+                <text x={93} y={84} fontSize={doc.name.length > 15 ? 13.5 : 16} fontWeight={700} fill="hsl(var(--foreground))">{doc.name}</text>
+                <rect x={93} y={100} width={42} height={50} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+                <circle cx={114} cy={118} r={8} fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+                <path d="M99 147 a15 13 0 0 1 30 0" fill="none" stroke="hsl(var(--tint))" strokeWidth={1.5} />
+                {[106, 120, 134, 148, 172, 186, 200].map((y, i) => (
+                  <path key={y} d={`M${i < 4 ? 147 : 93} ${y} H${[217, 205, 217, 190, 217, 217, 170][i]}`} stroke="hsl(var(--strong))" strokeWidth={2} />
+                ))}
+              </g>
+            )}
+            <path d="M52 12 V232 M46 12 H58 M46 232 H58" stroke="hsl(var(--strong))" strokeWidth={1} />
+            <text x={44} y={122} fontSize={11} textAnchor="middle" transform="rotate(-90 44 122)" className="mono" fill="hsl(var(--muted-foreground))">{doc?.size ?? ""}</text>
+          </svg>
+        </div>
+        <p className="border-t px-4 py-4 text-[15px] leading-relaxed text-muted-foreground md:px-5">
+          Previews open on your device after it unlocks the file. You can save a copy in another format too.
+        </p>
+      </Panel>
+    </div>
+  );
+}
+
+export function DocumentsSheet() {
+  return (
+    <Sheet id="documents" tone="white" title="Document locker">
+      <Head title="Passport, degree, policy. Found in one search.">
+        Add a scan or a photo once. The file is locked in your browser first, then uploaded, so what we store can't be read
+        without your key.
+      </Head>
+      <DocumentFinder />
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-04 */
+
+export function CardsSheet() {
+  const [shown, setShown] = useState(false);
+
+  // A revealed card hides itself again
+  useEffect(() => {
+    if (!shown) return;
+    const hide = setTimeout(() => setShown(false), 8000);
+    return () => clearTimeout(hide);
+  }, [shown]);
+
+  return (
+    <Sheet id="cards" tone="orange" title="Cards and accounts">
+      <div className="grid items-center gap-12 [&>*]:min-w-0 lg:grid-cols-2">
+        <div>
+          <Head title="Your card is ready. Its number stays hidden.">
+            Keep debit cards, credit cards and bank accounts together. Numbers are masked until you ask for one.
+          </Head>
+          <ul className="mt-9 border bg-card">
+            {[["HDFC Bank", "Savings, ending 4021"], ["State Bank of India", "Savings, ending 7788"], ["ICICI Bank", "Salary, ending 1935"]].map(([bank, account]) => (
+              <li key={bank} className="flex items-center gap-3.5 border-b px-4 py-3.5 last:border-b-0">
+                <Landmark aria-hidden className="h-5 w-5 shrink-0" />
+                <span className="font-semibold">{bank}</span>
+                <span className="ml-auto text-right text-sm text-muted-foreground">{account}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Panel
+          label="Example card"
+          action={
+            <button type="button" aria-pressed={shown} onClick={() => setShown((v) => !v)} className="btn btn-sm">
+              {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {shown ? "Hide details" : "Show details"}
+            </button>
+          }
+        >
+          <div className="px-5 py-10 sm:px-10 sm:py-14">
+            <div className="relative mx-auto max-w-[430px]">
+              <div aria-hidden className="absolute inset-0 -translate-y-4 translate-x-4 rounded-2xl border border-foreground" />
+              <div aria-hidden className="absolute inset-0 -translate-y-2 translate-x-2 rounded-2xl border border-foreground bg-card" />
+              <div className="relative flex aspect-[1.586] flex-col justify-between rounded-2xl bg-white p-[6%] text-[#1f0d05]">
+                <div className="flex items-start justify-between">
+                  <span className="text-lg font-bold">Everyday debit</span>
+                  <svg viewBox="0 0 44 34" className="h-9 w-11 text-[#c2410c]" aria-hidden>
+                    <rect x={1} y={1} width={42} height={32} rx={5} fill="none" stroke="currentColor" strokeWidth={2} />
+                    <path d="M1 12 H15 V22 H1 M43 12 H29 V22 H43 M15 12 V1 M29 12 V1 M15 22 V33 M29 22 V33" fill="none" stroke="currentColor" strokeWidth={2} />
+                  </svg>
+                </div>
+                <p aria-live="polite" className="mono whitespace-nowrap text-[clamp(0.85rem,4.4vw,1.35rem)] font-semibold lg:text-[clamp(0.85rem,1.6vw,1.35rem)]">
+                  {shown ? "4111 1111 1111 1111" : "•••• •••• •••• 1111"}
+                </p>
+                <dl className="flex gap-8 text-sm">
+                  {[["Name", "A. Sharma"], ["Expires", shown ? "08/29" : "••/••"], ["CVV", shown ? "123" : "•••"]].map(([k, v]) => (
+                    <div key={k}><dt className="text-[#6b4a3a]">{k}</dt><dd className="mt-0.5 font-semibold">{v}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </div>
+          <p className="border-t px-4 py-3 text-sm text-muted-foreground">A test number, not a real card. In this demo it hides again after 8 seconds.</p>
+        </Panel>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-05 */
+
+const MONEY_IN = 82_000;
+const SPENT = [
+  { name: "Rent", amount: 24_000 },
+  { name: "Food", amount: 11_400 },
+  { name: "Travel", amount: 6_200 },
+  { name: "Bills", amount: 5_400 },
+  { name: "Other", amount: 3_000 },
+];
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+export function FinanceSheet() {
+  const out = SPENT.reduce((sum, s) => sum + s.amount, 0);
+  return (
+    <Sheet id="finance" tone="white" title="Finance" building>
+      <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <Head title="See where the month went.">
+          Add a bank statement and Kryptes sorts it into what came in, what went out and what is left, next to the accounts
+          it came from.
+        </Head>
+        <Panel label="Example month">
+          <dl className="grid grid-cols-3 border-b">
+            {[["In", MONEY_IN], ["Out", out], ["Left", MONEY_IN - out]].map(([k, v]) => (
+              <div key={k} className="border-r px-3 py-4 last:border-r-0 sm:px-5">
+                <dt className="text-sm text-muted-foreground">{k}</dt>
+                <dd className="mt-1 text-[clamp(1.15rem,3.2vw,2rem)] font-bold tracking-tight">{rupees(v as number)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="px-4 py-5 sm:px-5">
+            <h3 className="font-semibold">Money out, by category</h3>
+            <ul className="mt-4 grid gap-3.5">
+              {SPENT.map((s) => (
+                <li key={s.name} className="grid grid-cols-[3.75rem_minmax(0,1fr)_4.75rem] items-center gap-3 text-[15px]">
+                  <span>{s.name}</span>
+                  <span className="h-5"><span className="block h-full rounded-r-[4px] bg-[hsl(var(--tint))]" style={{ width: `${(s.amount / SPENT[0].amount) * 100}%` }} /></span>
+                  <span className="text-right font-medium tabular-nums">{rupees(s.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-06 */
+
+const ACCOUNTS = [
+  { name: "Email", secret: "JBSWY3DPEHPK3PXP" },
+  { name: "Work login", secret: "KRSXG5CTMVRXEZLU" },
+  { name: "Bank", secret: "MFRGGZDFMZTWQ2LK" },
+];
+
+export function CodesSheet() {
+  const [now, setNow] = useState(() => Date.now());
+  const [codes, setCodes] = useState<string[]>([]);
+  const step = Math.floor(now / 30_000);
+  const left = 30 - (Math.floor(now / 1000) % 30);
+
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tick);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(ACCOUNTS.map((a) => totp(a.secret, step * 30_000))).then((c) => live && setCodes(c));
+    return () => void (live = false);
+  }, [step]);
+
+  return (
+    <Sheet id="codes" tone="orange" title="2FA codes" building>
+      <div className="grid items-center gap-12 [&>*]:min-w-0 lg:grid-cols-2">
+        <Head title="The code sits beside the login.">
+          Move your codes from Google Authenticator, Microsoft Authenticator, Authy or Apple Passwords, and stop hunting for
+          the phone they are on.
+        </Head>
+        <Panel label="Example accounts, live codes">
+          <div className="grid items-center gap-2 p-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8">
+            <svg viewBox="0 0 200 200" className="mx-auto w-40 sm:w-full" role="img" aria-label="Dial counting down to the next set of codes">
+              {Array.from({ length: 30 }, (_, i) => (
+                <path key={i} d="M100 8 V26" stroke="currentColor" strokeWidth={i < left ? 6 : 1.5} opacity={i < left ? 1 : 0.6} transform={`rotate(${i * 12} 100 100)`} />
+              ))}
+              <circle cx={100} cy={100} r={62} fill="none" stroke="hsl(var(--border))" />
+              <text x={100} y={111} textAnchor="middle" fontSize={44} fontWeight={800} fill="currentColor">{left}</text>
+              <text x={100} y={132} textAnchor="middle" fontSize={13} fill="currentColor">seconds</text>
+            </svg>
+            <ul className="border-t">
+              {ACCOUNTS.map((a, i) => (
+                <li key={a.name} className="flex items-center justify-between gap-3 border-b py-4">
+                  <span className="text-[15px] font-medium">{a.name}</span>
+                  <span key={codes[i]} className="settle mono whitespace-nowrap text-xl font-semibold tabular-nums sm:text-2xl">
+                    {codes[i] ? `${codes[i].slice(0, 3)} ${codes[i].slice(3)}` : "··· ···"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-07 */
+
+const LINK_STATES = [
+  { title: "Waiting to be opened", body: "The note is locked. The key is the part of the link after the #.", next: "Open the link" },
+  { title: "Wi-Fi password: sunflower-88", body: "Opened once. The stored copy was deleted as this appeared.", next: "Open it again" },
+  { title: "Nothing here any more", body: "The second visit finds nothing, whoever it is.", next: "Start over" },
+];
+
+export function SharingSheet() {
+  const [state, setState] = useState(0);
+  const s = LINK_STATES[state];
+  return (
+    <Sheet id="sharing" tone="white" title="One-time link">
+      <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div>
+          <Head title="Send a secret that works once.">
+            A password in a chat stays there for years. Send a Kryptes link instead: the first person to open it sees the
+            secret, and then it is gone.
+          </Head>
+          <ol className="mt-9 border bg-card">
+            {[
+              ["You make the link", "Your browser locks the note with a fresh key."],
+              ["The key stays in the link", "It sits after the #, a part browsers don't send to servers."],
+              ["First visit deletes it", "If nobody opens the link, it stops working after 7 days."],
+            ].map(([t, d], i) => (
+              <li key={t} className="flex gap-4 border-b p-4 last:border-b-0 md:p-5">
+                <Num n={i + 1} className="tint" />
+                <div><h3 className="font-semibold">{t}</h3><p className="mt-1 text-[15px] leading-snug text-muted-foreground">{d}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <Panel label="Example link" className="self-start">
+          <div className="mono flex flex-wrap gap-y-1 border-b px-4 py-4 text-[13px] md:px-5">
+            <span className={cn("break-all", state === 2 && "line-through")}>kryptes.app/share/7f3a</span>
+            <span className={cn("tint break-all font-semibold", state === 2 && "line-through")}>#Qm9v-kLx2-T8dE</span>
+          </div>
+          <div className={cn("relative grid min-h-[17rem] place-items-center px-5 py-10 text-center", state === 2 && "tint")}>
+            {state === 2 && <span aria-hidden className="hatch absolute inset-0 opacity-25" />}
+            <div key={state} aria-live="polite" className="settle relative max-w-sm bg-card px-5 py-4 text-foreground">
+              {state === 0 && <Lock aria-hidden className="tint mx-auto h-9 w-9" />}
+              {state === 1 && <LockOpen aria-hidden className="tint mx-auto h-9 w-9" />}
+              {state === 2 && <Flame aria-hidden className="tint mx-auto h-9 w-9" />}
+              <h3 className="mt-4 text-xl font-bold">{s.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.body}</p>
+            </div>
+          </div>
+          <div className="border-t p-4 md:px-5">
+            <button type="button" className="btn w-full" onClick={() => setState((state + 1) % 3)}>
+              {state === 2 ? <RotateCcw className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}{s.next}
+            </button>
+          </div>
+        </Panel>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-08 */
+
+const LOCKS = [
+  { what: "Passwords", where: "On your device", us: "No" },
+  { what: "Documents", where: "On your device", us: "No" },
+  { what: "One-time links", where: "On your device", us: "No" },
+  { what: "Cards and bank accounts", where: "On our server, before saving", us: "Yes, technically" },
+];
+
+const FAQ = [
+  ["What if I forget my master password?", "We can't reset it, because we never receive it. Anything locked with it stays locked, so keep a written copy somewhere safe."],
+  ["Why are cards handled differently?", "Card and bank details are locked by our server today, not by your device. We would rather say so here than let you assume."],
+  ["What locks the data?", "AES-256-GCM. For passwords, the key comes from your master password through PBKDF2."],
+  ["Can I check this myself?", "Yes. The source code is public on GitHub, including every place your data is stored or sent."],
+];
+
+export const REPO = "https://github.com/Kryptes-Vault/Kryptes";
+
+export function TrustSheet() {
+  return (
+    <Sheet id="trust" tone="orange" title="Who can read what">
+      <Head title="Who can read what, in plain words.">
+        Not everything in Kryptes is locked the same way. This table says where each thing is locked and whether we could
+        open it.
+      </Head>
+      <div className="mt-12 border bg-card">
+        <div className="hidden grid-cols-3 gap-4 border-b border-foreground px-5 py-3 sm:grid">
+          {["What", "Where it is locked", "Could Kryptes read it?"].map((h) => <span key={h} className="caps text-muted-foreground">{h}</span>)}
+        </div>
+        <ul>
+          {LOCKS.map((l) => (
+            <li key={l.what} className="grid gap-x-4 gap-y-1.5 border-b px-5 py-5 last:border-b-0 sm:grid-cols-3">
+              <span className="text-lg font-semibold">{l.what}</span>
+              <span className="text-muted-foreground">{l.where}</span>
+              <span className="font-semibold"><span className="font-normal text-muted-foreground sm:hidden">Could Kryptes read it? </span>{l.us}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <dl className="mt-12 grid border-l border-t md:grid-cols-2">
+        {FAQ.map(([q, a]) => (
+          <div key={q} className="border-b border-r bg-background/40 p-5 md:p-6">
+            <dt className="text-lg font-semibold leading-snug">{q}</dt>
+            <dd className="mt-2 max-w-[56ch] leading-relaxed text-muted-foreground">{a}</dd>
+          </div>
+        ))}
+      </dl>
+    </Sheet>
+  );
+}

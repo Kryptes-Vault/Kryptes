@@ -133,7 +133,7 @@ const AppRoutes = () => {
   return (
     <AnimatePresence mode="wait" initial={false}>
       <Routes location={location} key={location.pathname.split("/")[1] || "/"}>
-        <Route path="/" element={<PageTransition><Index /></PageTransition>} />
+        <Route path="/" element={<Index />} />
         <Route path="/auth" element={<PageTransition><AuthRoute /></PageTransition>} />
         <Route path="/login" element={<PageTransition><AuthRoute /></PageTransition>} />
         <Route path="/auth/login" element={<PageTransition><AuthRoute /></PageTransition>} />

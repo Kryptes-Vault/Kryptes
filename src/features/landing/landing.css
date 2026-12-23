@@ -1,0 +1,86 @@
+/* Kryptes landing: a set of drawing sheets. Orange sheets carry white linework, white sheets carry ink. */
+.kl {
+  --radius: 0.125rem;
+  font-family: "Archivo Variable", Archivo, ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.kl [data-sheet], .kl[data-sheet] { background-color: hsl(var(--background)); color: hsl(var(--foreground)); }
+
+.kl [data-sheet="orange"], .kl[data-sheet="orange"] {
+  --background: 21 96% 40%;
+  --foreground: 0 0% 100%;
+  --card: 20 97% 36%;
+  --card-foreground: 0 0% 100%;
+  --muted-foreground: 30 100% 98%;
+  --accent: 20 97% 34%;
+  --accent-foreground: 0 0% 100%;
+  --border: 22 90% 62%;
+  --ring: 0 0% 100%;
+  --strong: 26 100% 84%;
+  --tint: 26 100% 84%;
+  --grid: 30 100% 92% / 0.08;
+  --grid-major: 30 100% 92% / 0.17;
+  --btn: 0 0% 100%;
+  --btn-ink: 20 97% 33%;
+}
+.kl [data-sheet="white"] {
+  --background: 0 0% 100%;
+  --foreground: 20 45% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 20 45% 9%;
+  --muted-foreground: 18 16% 35%;
+  --accent: 24 100% 96%;
+  --accent-foreground: 20 45% 9%;
+  --border: 22 48% 84%;
+  --ring: 21 96% 40%;
+  --strong: 20 50% 62%;
+  --tint: 21 96% 40%;
+  --grid: 20 90% 45% / 0.055;
+  --grid-major: 20 90% 45% / 0.13;
+  --btn: 21 96% 40%;
+  --btn-ink: 0 0% 100%;
+}
+
+.kl .grid-paper {
+  background-image:
+    linear-gradient(hsl(var(--grid-major)) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--grid-major)) 1px, transparent 1px),
+    linear-gradient(hsl(var(--grid)) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--grid)) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
+.kl .display { font-stretch: 118%; font-weight: 850; letter-spacing: -0.025em; line-height: 0.96; text-wrap: balance; }
+.kl .mono { font-family: "Martian Mono Variable", ui-monospace, Menlo, monospace; font-stretch: 87.5%; }
+.kl .caps { font-family: "Martian Mono Variable", ui-monospace, Menlo, monospace; font-stretch: 87.5%; font-size: 0.6875rem; line-height: 1rem; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; }
+.kl .tint { color: hsl(var(--tint)); }
+.kl .line-strong { border-color: hsl(var(--strong)); }
+
+.kl .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1rem;
+  border: 1px solid hsl(var(--btn)); border-radius: 2px; background: hsl(var(--btn)); color: hsl(var(--btn-ink));
+  font-size: 0.9375rem; font-weight: 650; transition: background-color 0.15s, color 0.15s;
+}
+.kl .btn:hover:not(:disabled) { background: hsl(var(--btn) / 0.88); }
+.kl .btn:disabled { opacity: 0.6; }
+.kl .btn-line { background: transparent; color: inherit; border-color: hsl(var(--strong)); }
+.kl .btn-line:hover:not(:disabled) { background: hsl(var(--accent)); }
+.kl .btn-sm { min-height: 2.25rem; padding: 0 0.875rem; font-size: 0.875rem; }
+.kl .field {
+  width: 100%; height: 2.75rem; padding: 0 0.75rem; border: 1px solid hsl(var(--strong)); border-radius: 2px;
+  background: hsl(var(--background) / 0.4); color: inherit; font-size: 1rem;
+}
+.kl .field::placeholder { color: hsl(var(--muted-foreground) / 0.8); }
+.kl :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.kl ::selection { background: hsl(24 100% 80%); color: hsl(20 45% 9%); }
+
+/* Traffic moving along a drawn line */
+.kl .flow { stroke-dasharray: 5 7; animation: kl-flow 0.9s linear infinite; }
+@keyframes kl-flow { to { stroke-dashoffset: -12; } }
+.kl .settle { animation: kl-settle 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes kl-settle { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
+.kl .hatch { background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 7px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kl *, .kl *::before, .kl *::after { animation: none !important; transition: none !important; }
+}
