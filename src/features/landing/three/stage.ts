@@ -3,12 +3,12 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 /**
  * One WebGL context for the whole page. Each scene is drawn into it and copied to its own
- * 2D canvas, so eight drawings cost one context and only the ones on screen are drawn.
+ * 2D canvas, so several drawings cost one context and only the ones on screen are drawn.
  */
 export type Frame = {
   dt: number;
   t: number;
-  /** Whatever the page passes in: "open", "1", a document name */
+  /** Whatever the page passes in: "open", "shown" */
   state: string;
   /** Pointer relative to the middle of this canvas, about -1 to 1 */
   px: number;

@@ -85,7 +85,7 @@ export function shadow(w: number, d: number, y: number, strength = 0.28) {
   return m;
 }
 
-/* ---- models used in more than one scene ---- */
+/* ---- models ---- */
 
 export function makeKey(color = ORANGE) {
   const m = paint(color, 0.3, 0.25);
@@ -121,34 +121,6 @@ export function makeCoin(r = 0.5, h = 0.13) {
   under.rotation.set(Math.PI / 2, 0, Math.PI); // reads upright when the coin spins round
   under.position.y = -h / 2 - 0.003;
   return group(body, picture, under);
-}
-
-export function drawPage(name: string) {
-  return (c: CanvasRenderingContext2D, W: number, H: number) => {
-    c.fillStyle = PAPER;
-    c.fillRect(0, 0, W, H);
-    c.fillStyle = INK;
-    c.font = `750 ${W * (name.length > 14 ? 0.088 : 0.11)}px ${FONT}`;
-    c.fillText(name, W * 0.09, H * 0.13);
-    c.strokeStyle = ORANGE;
-    c.lineWidth = W * 0.012;
-    c.strokeRect(W * 0.09, H * 0.2, W * 0.28, H * 0.24);
-    c.beginPath();
-    c.arc(W * 0.23, H * 0.285, W * 0.055, 0, Math.PI * 2);
-    c.moveTo(W * 0.13, H * 0.425);
-    c.quadraticCurveTo(W * 0.23, H * 0.3, W * 0.33, H * 0.425);
-    c.stroke();
-    c.strokeStyle = "#e0b79c";
-    c.beginPath();
-    [0.22, 0.29, 0.36, 0.43, 0.54, 0.61, 0.68, 0.75, 0.82].forEach((y, i) => {
-      c.moveTo(W * (i < 4 ? 0.46 : 0.09), H * y);
-      c.lineTo(W * [0.9, 0.82, 0.9, 0.7, 0.9, 0.86, 0.9, 0.78, 0.55][i], H * y);
-    });
-    c.stroke();
-  };
-}
-export function makePage(name: string, w = 1.9, h = 2.5) {
-  return group(solid(slab(w, h, 0.03, 0.05), paint(PAPER, 0.8)), at(face(w, h, 0.05, drawPage(name)).mesh, 0, 0, 0.018));
 }
 
 export type CardLook = { bank: string; bg: string; fg: string };
@@ -202,23 +174,4 @@ export function makeCard(look: CardLook, number = "•••• •••• •
   back.position.z = -0.027;
   front.mesh.position.z = 0.027;
   return { card: group(solid(slab(w, h, 0.05, r), paint(look.bg)), front.mesh, back), front };
-}
-
-export function makePhone(draw: (c: CanvasRenderingContext2D, W: number, H: number) => void) {
-  const screen = face(1.62, 3.3, 0.17, draw);
-  screen.mesh.position.z = 0.112;
-  return { phone: group(solid(slab(1.8, 3.5, 0.22, 0.26, 0.05), paint(INK, 0.3, 0.3), null), screen.mesh), screen };
-}
-
-/** The flap's hinge is `flap`; the note slides between the back and the pocket */
-export function makeEnvelope() {
-  const paper = paint(PAPER, 0.75);
-  const back = at(solid(slab(3, 2, 0.04, 0.04), paper), 0, 0, -0.06);
-  const pocketShape = new THREE.Shape([[-1.5, -1], [1.5, -1], [1.5, 1], [0, -0.15], [-1.5, 1]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const pocket = at(solid(extrude(pocketShape, 0.03), paper), 0, 0, 0.05);
-  const flapShape = new THREE.Shape([[-1.5, 0], [0, -1.25], [1.5, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const seal = at(solid(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 40).rotateX(Math.PI / 2), paint(ORANGE)), 0, -1.08, 0.06);
-  const flap = at(group(solid(extrude(flapShape, 0.025), paint(PEACH, 0.75)), seal), 0, 1, 0.085);
-  const note = group(solid(slab(2.6, 1.7, 0.02, 0.03), paint("#ffffff", 0.8)));
-  return { envelope: group(back, note, pocket, flap), back, pocket, flap, seal, note };
 }
