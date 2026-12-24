@@ -1,20 +1,17 @@
 /**
  * Every Kryptes email leaves from here. Gmail first, Resend when Gmail fails.
  *
- * Two kinds of call:
- *   - Supabase Auth (Authentication, Hooks, Send Email), signed with SEND_EMAIL_HOOK_SECRET.
- *   - { job: "<id>" } for a row in mail_jobs. Only the database and the Kryptes server can make such a row, and each is
- *     sent once, so knowing this address lets nobody send anything. That is why the function needs no key of its own.
+ * A call holds only { job: "<id>" }, the id of a row in mail_jobs. Only the database and the Kryptes server can make such a
+ * row, and each is sent once, so knowing this address lets nobody send anything. That is why it needs no key of its own.
  *
- * Secrets: GMAIL_USER, GMAIL_APP_PASSWORD, SEND_EMAIL_HOOK_SECRET, and RESEND_API_KEY for the backup.
+ * Secrets: GMAIL_APP_PASSWORD, and RESEND_API_KEY (optional) for the backup. The addresses are in the database's Vault.
  */
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@11.1.0";
-import { Webhook } from "npm:standardwebhooks@1.0.0";
 import { type HookPayload, mailBroken, type Message, messagesFor, newAccount } from "./authEmails.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
-type Job = { id: string; kind: "new_account" | "check" | "message"; user_id: string | null; message: Message | null };
+type Job = { id: string; user_id: string | null } & ({ kind: "new_account" | "check" } | { kind: "message"; message: Message } | { kind: "auth"; message: HookPayload });
 
 const env = (name: string) => Deno.env.get(name)?.trim() || "";
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -29,13 +26,16 @@ const db = () =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-const gmail = () => {
-  const user = env("GMAIL_USER");
+async function gmail() {
+  const user = env("GMAIL_USER") || (await db().rpc("mail_sender")).data;
   const pass = env("GMAIL_APP_PASSWORD").replace(/\s/g, "");
-  if (!user || !pass) throw new Error("GMAIL_USER and GMAIL_APP_PASSWORD are not set");
+  if (!user || !pass) throw new Error("The Gmail address or GMAIL_APP_PASSWORD is not set");
   // Supabase blocks ports 25 and 587, so 465
-  return nodemailer.createTransport({ host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PORT") || 465), secure: true, auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000 });
-};
+  return nodemailer.createTransport(
+    { host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PORT") || 465), secure: true, auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000 },
+    { from: `"Kryptes" <${user}>` },
+  );
+}
 
 /** Without a domain of its own (RESEND_FROM), a Resend account can email only its owner. That is enough for the warnings. */
 async function viaResend(m: Message) {
@@ -59,33 +59,13 @@ async function warnOwner(cause: unknown) {
 
 async function send(m: Message) {
   try {
-    await gmail().sendMail({ from: `"Kryptes" <${env("GMAIL_USER")}>`, ...m });
+    await (await gmail()).sendMail(m);
   } catch (e) {
     background(warnOwner(e));
     // A refused address is not Gmail's fault, and Resend would refuse it too
     if (!env("RESEND_API_KEY") || (e as { code?: string }).code === "EENVELOPE") throw e;
     await viaResend(m);
   }
-}
-
-async function authEmail(req: Request, secret: string) {
-  let payload: HookPayload;
-  try {
-    payload = new Webhook(secret.replace(/^v1,whsec_/, "")).verify(await req.text(), Object.fromEntries(req.headers)) as HookPayload;
-  } catch {
-    return reply(401, { error: "The signature does not match" });
-  }
-  // Never log the payload: it holds codes that can sign someone in
-  const sending = Promise.all(messagesFor(payload, env("SUPABASE_URL")).map(send));
-  // Supabase gives up after 5 seconds. A slow send goes on in the background instead of being reported as failed.
-  const late = new Promise((done) => setTimeout(done, 4000, "late"));
-  try {
-    if ((await Promise.race([sending, late])) === "late") background(sending);
-  } catch (e) {
-    console.error("[auth email]", text(e));
-    return reply(502, { error: "The email could not be sent. Try again in a few minutes." });
-  }
-  return reply(200);
 }
 
 const HOW: Record<string, string> = { email: "Email and password", google: "Google", azure: "Microsoft", twitter: "X", x: "X", linkedin_oidc: "LinkedIn" };
@@ -97,9 +77,10 @@ async function runJob(id: string) {
   const job = (data as Job[])[0];
   if (!job) return reply(404, { error: "No such email, or it was already sent" });
   try {
-    if (job.kind === "message") await send(job.message!);
+    if (job.kind === "message") await send(job.message);
+    if (job.kind === "auth") await Promise.all(messagesFor(job.message, env("SUPABASE_URL")).map(send));
     if (job.kind === "check") {
-      const works = async () => void (await gmail().verify());
+      const works = async () => void (await (await gmail()).verify());
       await works().catch(works).catch(warnOwner);
     }
     if (job.kind === "new_account") {
@@ -114,6 +95,8 @@ async function runJob(id: string) {
     }
   } catch (e) {
     console.error(`[${job.kind}]`, text(e));
+    // It holds a code that can sign someone in, so it is not kept
+    if (job.kind === "auth") await client.from("mail_jobs").update({ message: null }).eq("id", id);
     return reply(502, { error: "The email could not be sent" });
   }
   await client.from("mail_jobs").update({ sent_at: new Date().toISOString(), message: null }).eq("id", id);
@@ -123,10 +106,6 @@ async function runJob(id: string) {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405, { error: "Use POST" });
   try {
-    if (req.headers.has("webhook-signature")) {
-      const secret = env("SEND_EMAIL_HOOK_SECRET");
-      return secret ? await authEmail(req, secret) : reply(500, { error: "SEND_EMAIL_HOOK_SECRET is not set" });
-    }
     const { job } = await req.json().catch(() => ({}));
     return /^[0-9a-f-]{36}$/.test(String(job)) ? await runJob(job) : reply(400, { error: "That request was not valid" });
   } catch (e) {

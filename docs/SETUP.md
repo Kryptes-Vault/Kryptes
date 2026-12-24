@@ -4,7 +4,7 @@ Do these in order. The web app needs the database change first.
 
 ## 1. Supabase
 
-1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `012` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
+1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `013` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
 2. **Authentication, URL Configuration**: set the site URL and add these redirect URLs for each address you use:
    - `https://YOUR_SITE/auth/callback`
    - `https://YOUR_SITE/auth/reset`
@@ -13,13 +13,15 @@ Do these in order. The web app needs the database change first.
 4. **Authentication, Providers**: turn on the sign-in services you want.
 5. **Email.** Every email is sent by the function in `supabase/functions/mailer`: Gmail first, and Resend when Gmail fails.
    - Deploy it with JWT verification off. It checks each call itself.
-   - Under **Edge Functions, Secrets**, set `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RESEND_API_KEY` and `SEND_EMAIL_HOOK_SECRET`. Open the Resend account with the owner address: without a domain, Resend can only email that address, which covers the warnings. With a domain verified there, set `RESEND_FROM` (`Kryptes <hello@YOUR_DOMAIN>`) and it backs up every email.
-   - Under **Authentication, Hooks**, turn on **Send Email** as an HTTPS hook to `https://YOUR_PROJECT.supabase.co/functions/v1/mailer`. Its secret is `SEND_EMAIL_HOOK_SECRET`.
+   - Under **Edge Functions, Secrets**, set `GMAIL_APP_PASSWORD`.
+   - Under **Authentication, Hooks**, turn on **Send Email**, type **Postgres**, schema `public`, function `send_email_hook`.
+   - Optional: `RESEND_API_KEY`, so the owner is warned when Gmail stops working. Open the Resend account with the owner address: without a domain, Resend can only email that address. With a domain verified there, set `RESEND_FROM` (`Kryptes <hello@YOUR_DOMAIN>`) and it backs up every email.
    - Under **Authentication, Emails**, turn on the security notifications you want.
-   - Once, in the SQL Editor, so the owner hears about new accounts and about Gmail failing:
+   - Once, in the SQL Editor, the addresses it needs:
      ```sql
      select vault.create_secret('https://YOUR_PROJECT.supabase.co', 'project_url');
      select vault.create_secret('you@example.com', 'owner_email');
+     select vault.create_secret('SENDER@gmail.com', 'sender_email');
      ```
 
 ## 2. Cloudflare R2
