@@ -7,7 +7,7 @@ const BASE = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 async function call<T>(path: string, init: RequestInit, auth: Record<string, string>): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...auth }, signal: init.signal ?? AbortSignal.timeout(30_000) });
+    res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...auth }, signal: init.signal ?? AbortSignal.timeout(90_000) });
   } catch {
     throw new Error("The Kryptes server did not answer. Try again in a minute.");
   }
@@ -21,6 +21,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!data.session) throw new Error("You are signed out. Sign in again.");
   return call(path, init, { Authorization: `Bearer ${data.session.access_token}` });
 }
+/** A server that nobody uses goes to sleep and needs up to a minute to start. Called early, so the first upload does not wait. */
+export const wakeServer = () => void fetch(`${BASE}/api/health`).catch(() => {});
 /** For pages that work without an account. */
 export const post = <T>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) }, {});
 

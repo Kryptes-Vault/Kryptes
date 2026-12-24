@@ -2,7 +2,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { type Bytes, importKey, type KeyRecord, newRecoveryKey, random, unwrapWithPassword, unwrapWithRecovery, wrapWithPassword, wrapWithRecovery } from "./lib/crypto";
-import { api } from "./lib/api";
+import { api, wakeServer } from "./lib/api";
 import { type Emergency, type Scope, sheetRequest } from "./lib/emergency";
 import { deleteRow, fetchRows, insertItems, type Item, type Kind, logAction, ofKind, openRows, type PrefsData, type Row, updateItem } from "./lib/items";
 import { lockedByOldPassword, moveOldCodes, moveOldItems, opensAnyOldItem } from "./lib/legacy";
@@ -53,6 +53,7 @@ function useVaultState(userId: string) {
   }, [userId]);
 
   useEffect(() => void check(), [check]);
+  useEffect(wakeServer, []);
 
   const reload = useCallback(async () => {
     const k = key.current;

@@ -23,7 +23,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get(["/ping", "/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured(), email: mailRoute() }));
+app.get(["/ping", "/health", "/api/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured(), email: mailRoute() }));
 
 // Signature checks need the exact bytes, so this comes before the JSON parser
 app.post("/api/auth/send-email-hook", express.raw({ type: () => true, limit: "100kb" }), sendEmailHook);
