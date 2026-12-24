@@ -25,7 +25,7 @@ const Loading = () => (
 const App = () => (
   <AuthProvider>
     <Toaster position="bottom-right" theme="light" />
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Landing />} />
