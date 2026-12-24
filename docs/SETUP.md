@@ -38,7 +38,7 @@ Root directory `backend`, build `npm install`, start `npm start`.
 | `FRONTEND_URL` | Requests from the web app |
 | `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Documents |
 | `SUPABASE_HOOK_SECRET` | Sign-in emails |
-| `SMTP_URL`, or `GMAIL_USER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` | Sending any email. Emergency sheets cannot be made without it |
+| `BREVO_API_KEY` and `MAIL_FROM`, or `SMTP_URL`, or `GMAIL_USER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` | Sending any email. Render's free plan blocks mail ports, so only Brevo works there. Emergency sheets cannot be made without it |
 | `MAIL_FROM`, `ADMIN_EMAIL` | Optional: sender name, sign-up notices |
 | `REDIS_CACHE_KEY` | Only to open cards and bank accounts saved by older versions. Remove it once everyone has moved |
 
