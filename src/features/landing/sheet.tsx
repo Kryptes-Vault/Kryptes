@@ -56,17 +56,16 @@ export function Panel({ label, action, children, className }: { label: ReactNode
   );
 }
 
-/** One numbered sheet, with its title block drawn in the corner. `building` marks a feature that is not finished yet. */
-export function Sheet({ id, tone, title, building, children }: { id: SheetId; tone: Tone; title: string; building?: boolean; children: ReactNode }) {
+/** One numbered sheet, with its title block drawn in the corner. */
+export function Sheet({ id, tone, title, children }: { id: SheetId; tone: Tone; title: string; children: ReactNode }) {
   const { no } = SHEETS.find((s) => s.id === id)!;
   return (
     <section id={id} data-sheet={tone} data-spy className="grid-paper scroll-mt-12 border-t outline-none">
       <div className="mx-auto max-w-7xl px-5 pb-10 pt-20 md:px-10 md:pb-12 md:pt-28">
         {children}
         <div className="mt-14 flex justify-end">
-          <div data-sheet="white" className={cn("grid w-full border", building ? "max-w-[480px] grid-cols-[minmax(0,1fr)_116px_76px]" : "max-w-[380px] grid-cols-[minmax(0,1fr)_84px]")}>
+          <div data-sheet="white" className={"grid w-full max-w-[380px] grid-cols-[minmax(0,1fr)_84px] border"}>
             <Cell k="Title" className="border-b-0 border-r">{title}</Cell>
-            {building && <Cell k="Status" className="border-b-0 border-r">In progress</Cell>}
             <Cell k="Sheet" className="border-b-0">{no}</Cell>
           </div>
         </div>

@@ -5,9 +5,7 @@ import { toast } from "sonner";
 import { getOAuthRedirectUrl, getProviderOptions } from "@/lib/oauthRedirect";
 import { isSupabaseConfigured, supabase, supabaseConfigNotice } from "@/lib/supabase";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";
-
-/** The cover sheet's working sign-up form. Same Supabase calls as the /auth page. */
+/** The working sign-up form, on the cover sheet and on the /auth page. */
 export function SignUp() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -45,8 +43,11 @@ export function SignUp() {
     e.preventDefault();
     if (!agree) return setError("Tick the box to agree to the Terms and Privacy Policy.");
     void run(async () => {
-      const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: getOAuthRedirectUrl() } });
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: getOAuthRedirectUrl() } });
       if (error) throw error;
+      if (data.session) return navigate("/dashboard");
+      // Supabase answers an email that is already registered with an empty list of identities
+      if (data.user && !data.user.identities?.length) throw new Error("There is already an account with this email. Sign in instead.");
       setSent(true);
     });
   };
@@ -57,12 +58,6 @@ export function SignUp() {
       const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
       if (error) throw error;
       if (!data.session) throw new Error("That code did not sign you in. Try signing in instead.");
-      const res = await fetch(`${API}/api/auth/supabase/sync`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
-      });
-      if (!res.ok) throw new Error("Your email is confirmed, but the vault server did not answer. Try signing in again soon.");
       navigate("/dashboard");
     });
   };
@@ -90,7 +85,7 @@ export function SignUp() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-xl font-bold [font-stretch:108%]">Create your vault</h2>
+        <h2 className="text-xl font-bold [font-stretch:108%]">Create your account</h2>
         <p className="mt-1 text-sm text-muted-foreground">Start with one password or one document.</p>
       </div>
       <button type="button" className="btn btn-line" disabled={busy} onClick={google}>
@@ -124,10 +119,10 @@ export function SignUp() {
           </span>
         </label>
         {problem}
-        <button className="btn" disabled={busy}>{busy ? "Working…" : "Create vault"}</button>
+        <button className="btn" disabled={busy}>{busy ? "Working…" : "Create account"}</button>
       </form>
       <p className="text-[13px] text-muted-foreground">
-        Already have a vault? <Link to="/auth" className="font-semibold underline underline-offset-4">Sign in</Link>
+        Already have an account? <Link to="/auth" className="font-semibold underline underline-offset-4">Sign in</Link>
       </p>
     </div>
   );

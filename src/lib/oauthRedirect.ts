@@ -15,7 +15,7 @@
  *   2. Supabase JS redirects browser → Supabase Auth → Provider consent
  *   3. Provider → Supabase callback (`<project>.supabase.co/auth/v1/callback`)
  *   4. Supabase → `redirectTo` (your frontend `/auth/callback`)
- *   5. Frontend exchanges PKCE code and syncs session with Render API
+ *   5. Frontend exchanges the PKCE code for a session
  *
  * ── "Unsupported provider" / "Provider not enabled" Fix ──
  *
@@ -73,19 +73,14 @@ interface ProviderOAuthOptions {
  * Provider-specific OAuth configuration. Returns the correct query params
  * and scopes for each supported provider.
  *
- * - **Google**: `access_type=offline` for refresh tokens, `prompt=consent`
+ * - **Google**: lets the person pick an account
  * - **X (fka Twitter)**: `tweet.read` + `users.read` scopes (OAuth 2.0 PKCE)
  * - **Azure**: default Supabase handling (no extra params needed)
  */
 export function getProviderOptions(provider: OAuthProvider): ProviderOAuthOptions {
   switch (provider) {
     case "google":
-      return {
-        queryParams: {
-          access_type: "offline",
-          prompt: "consent",
-        },
-      };
+      return { queryParams: { prompt: "select_account" } };
     case "x":
       // X (Twitter) OAuth 2.0 requires PKCE which Supabase handles.
       // Scopes: "tweet.read users.read" (standard for user info/profile)
@@ -106,9 +101,3 @@ export function getProviderOptions(provider: OAuthProvider): ProviderOAuthOption
       return {};
   }
 }
-
-// Re-export for backward compatibility
-export const googleOAuthQueryParams: Record<string, string> = {
-  access_type: "offline",
-  prompt: "consent",
-};

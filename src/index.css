@@ -1,185 +1,22 @@
-/* stylelint-disable */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Defaults outside the drawing sheets, whose own colours are in features/landing/landing.css */
   :root {
     --background: 0 0% 100%;
-    --foreground: 0 0% 0%;
-
+    --foreground: 20 45% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 0%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%;
-
-    --primary: 24 100% 50%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 0 0% 96%;
-    --secondary-foreground: 0 0% 0%;
-
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 40%;
-
-    --accent: 24 100% 50%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
-    --ring: 24 100% 50%;
-
-    /* 3D Vault Intro accent */
-    --vault-glow: 24 100% 50%;
-    --vault-glow-light: 24 100% 65%;
-
-    --radius: 0.75rem;
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 0 0% 10%;
-    --sidebar-primary: 24 100% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 90%;
-    --sidebar-accent-foreground: 0 0% 10%;
-    --sidebar-border: 0 0% 90%;
-    --sidebar-ring: 24 100% 50%;
+    --card-foreground: 20 45% 9%;
+    --muted-foreground: 18 16% 35%;
+    --accent: 24 100% 96%;
+    --accent-foreground: 20 45% 9%;
+    --border: 22 48% 84%;
+    --ring: 21 96% 40%;
+    --radius: 0.125rem;
   }
-}
-
-@layer base {
-  html {
-    scroll-behavior: smooth;
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
-  }
-
-  html::-webkit-scrollbar {
-    display: none; /* Chrome, Safari and Opera */
-  }
-
-  * {
-    @apply border-border;
-  }
-
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
-@layer utilities {
-  .glass {
-    @apply bg-black/40 backdrop-blur-xl border border-white/10;
-  }
-
-  .gradient-hero {
-    background: radial-gradient(circle at 50% -20%, hsl(24.6 95% 53.1% / 0.15), transparent 70%),
-                radial-gradient(circle at 0% 0%, hsl(24.6 95% 53.1% / 0.05), transparent 50%),
-                hsl(var(--background));
-  }
-
-  .gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(24.6 95% 53.1%), hsl(35 95% 65%));
-  }
-
-  .glow-orange {
-    box-shadow: 0 0 60px -12px hsl(24.6 95% 53.1% / 0.4);
-  }
-
-  .glow-card {
-    position: relative;
-  }
-  
-  .glow-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, rgba(249, 115, 22, 0.3), transparent);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  .grid-pattern {
-    background-image: 
-      linear-gradient(rgba(249, 115, 22, 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(249, 115, 22, 0.05) 1px, transparent 1px);
-    background-size: 50px 50px;
-  }
-
-  .hero-aurora {
-    background:
-      radial-gradient(circle at 16% 20%, rgba(249, 115, 22, 0.15), transparent 28%),
-      radial-gradient(circle at 82% 24%, rgba(0, 0, 0, 0.03), transparent 26%),
-      radial-gradient(circle at 52% 88%, rgba(251, 146, 60, 0.12), transparent 34%);
-    animation: hero-aurora-shift 16s ease-in-out infinite alternate;
-  }
-
-  .hero-grain {
-    background-image:
-      linear-gradient(115deg, rgba(0, 0, 0, 0.02), transparent 42%),
-      repeating-radial-gradient(circle at 12% 18%, rgba(0, 0, 0, 0.03) 0, rgba(0, 0, 0, 0.03) 1px, transparent 1px, transparent 4px);
-    opacity: 0.4;
-    mix-blend-mode: multiply;
-  }
-
-  .ambient-particle {
-    animation: ambient-particle-drift 12s ease-in-out infinite;
-  }
-
-  .ambient-particle:nth-child(2n) {
-    animation-duration: 15s;
-    animation-delay: -4s;
-  }
-
-  .ambient-particle:nth-child(3n) {
-    animation-duration: 18s;
-    animation-delay: -7s;
-  }
-}
-
-@keyframes hero-aurora-shift {
-  0% {
-    transform: translate3d(-1.5%, -1%, 0) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    transform: translate3d(1.5%, 1%, 0) scale(1.04);
-    filter: blur(2px);
-  }
-}
-
-@keyframes ambient-particle-drift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-    opacity: 0.12;
-  }
-  50% {
-    transform: translate3d(14px, -22px, 0);
-    opacity: 0.38;
-  }
-}
-
-/* ── Accessibility: skip 3D animation ──────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  #vault-intro-canvas {
-    display: none !important;
-  }
+  html { scroll-behavior: smooth; }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; }
 }

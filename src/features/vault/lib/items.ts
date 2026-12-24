@@ -1,0 +1,128 @@
+/** Vault items: what each kind holds once opened, and how it is stored. */
+import { supabase } from "@/lib/supabase";
+import { ITEM_VERSION, openText, seal } from "./crypto";
+import type { OtpEntry } from "./totp";
+
+export type PasswordData = { title: string; url: string; username: string; password: string; category: string; notes: string };
+export type NoteData = { title: string; body: string };
+export type CardData = { bank: string; holder: string; number: string; expiry: string; cvv: string; notes: string };
+export type BankData = { bank: string; holder: string; number: string; ifsc: string; accountType: string; notes: string };
+export type DocumentData = { name: string; folder: string; mime: string; size: number; fileKey: string; objectKey: string };
+/** Amounts are whole paise, negative for money out. */
+export type Txn = { date: string; text: string; amount: number; category: string };
+export type StatementData = { name: string; txns: Txn[] };
+export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string> };
+
+type Kinds = {
+  password: PasswordData;
+  secret: NoteData;
+  card: CardData;
+  bank: BankData;
+  totp: OtpEntry;
+  zk_document: DocumentData;
+  statement: StatementData;
+  prefs: PrefsData;
+};
+export type Kind = keyof Kinds;
+export type Item<K extends Kind = Kind> = { [P in K]: { id: string; kind: P; data: Kinds[P]; createdAt: string; updatedAt: string } }[K];
+
+export type Row = {
+  id: string;
+  user_id: string;
+  item_type: string;
+  ciphertext: string;
+  iv: string;
+  salt: string | null;
+  encryption_version: string;
+  title: string | null;
+  website_url: string | null;
+  category: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const ofKind = <K extends Kind>(items: Item[], kind: K) => items.filter((i) => i.kind === kind) as Item<K>[];
+const context = (userId: string, id: string, kind: string) => `${userId}:${id}:${kind}`;
+
+/** Supabase returns at most 1000 rows a request, so read in pages. */
+export async function fetchRows(userId: string): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("vault_items")
+      .select("*")
+      .eq("user_id", userId)
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(`Could not load your vault: ${error.message}`);
+    rows.push(...(data as Row[]));
+    if (data.length < 1000) return rows;
+  }
+}
+
+/** Items that open with the vault key, and the rows that do not. */
+export async function openRows(key: CryptoKey, rows: Row[]): Promise<{ items: Item[]; stuck: Row[] }> {
+  const items: Item[] = [];
+  const stuck: Row[] = [];
+  await Promise.all(
+    rows.map(async (r) => {
+      try {
+        if (r.encryption_version !== ITEM_VERSION) throw new Error("old format");
+        const data = JSON.parse(await openText(key, r, context(r.user_id, r.id, r.item_type)));
+        items.push({ id: r.id, kind: r.item_type, data, createdAt: r.created_at, updatedAt: r.updated_at } as Item);
+      } catch {
+        stuck.push(r);
+      }
+    }),
+  );
+  items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { items, stuck };
+}
+
+async function encoded<K extends Kind>(key: CryptoKey, userId: string, id: string, kind: K, data: Kinds[K]) {
+  return {
+    ...(await seal(key, JSON.stringify(data), context(userId, id, kind))),
+    item_type: kind,
+    encryption_version: ITEM_VERSION,
+    // These columns held readable text in older versions; now everything is inside the ciphertext.
+    title: null, website_url: null, salt: null, metadata: {}, category: "other",
+  };
+}
+
+export async function insertItems<K extends Kind>(key: CryptoKey, userId: string, kind: K, list: Kinds[K][]): Promise<string[]> {
+  const rows = await Promise.all(
+    list.map(async (data) => {
+      const id = crypto.randomUUID();
+      return { id, user_id: userId, ...(await encoded(key, userId, id, kind, data)) };
+    }),
+  );
+  const { error } = await supabase.from("vault_items").insert(rows);
+  if (error) throw new Error(`Could not save: ${error.message}`);
+  return rows.map((r) => r.id);
+}
+
+export async function updateItem<K extends Kind>(key: CryptoKey, userId: string, id: string, kind: K, data: Kinds[K]) {
+  const { data: changed, error } = await supabase
+    .from("vault_items")
+    .update(await encoded(key, userId, id, kind, data))
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select("id");
+  if (error) throw new Error(`Could not save: ${error.message}`);
+  if (!changed?.length) throw new Error("Could not save: this item no longer exists.");
+}
+
+export async function deleteRow(id: string) {
+  const { error } = await supabase.from("vault_items").delete().eq("id", id);
+  if (error) throw new Error(`Could not delete: ${error.message}`);
+}
+
+/** Activity entries hold the kind of item only. Names stay encrypted with the item. */
+export type LogAction = "create" | "edit" | "delete" | "reveal" | "copy" | "share" | "download" | "import" | "export" | "unlock" | "password_change";
+export async function logAction(userId: string, action: LogAction, kind?: Kind, itemId?: string) {
+  const { error } = await supabase
+    .from("vault_audit_log")
+    .insert({ user_id: userId, action, vault_item_id: itemId ?? null, metadata: kind ? { item_type: kind } : {} });
+  if (error) console.warn("[activity]", error.message);
+}

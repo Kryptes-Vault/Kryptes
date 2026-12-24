@@ -84,3 +84,7 @@
 @media (prefers-reduced-motion: reduce) {
   .kl *, .kl *::before, .kl *::after { animation: none !important; transition: none !important; }
 }
+
+.kl .btn-danger { background: hsl(0 72% 42%); border-color: hsl(0 72% 42%); color: #fff; }
+.kl .btn-danger:hover:not(:disabled) { background: hsl(0 72% 36%); }
+.kl textarea.field { line-height: 1.5; }

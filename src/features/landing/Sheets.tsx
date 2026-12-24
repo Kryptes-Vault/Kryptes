@@ -308,12 +308,12 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export function FinanceSheet() {
   const out = SPENT.reduce((sum, s) => sum + s.amount, 0);
   return (
-    <Sheet id="finance" tone="white" title="Finance" building>
+    <Sheet id="finance" tone="white" title="Finance">
       <div className="grid items-start gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <div>
           <Head title="See where the month went.">
-            Add a bank statement and Kryptes sorts it into what came in, what went out and what is left, next to the
-            accounts it came from.
+            Add a bank statement, PDF or CSV, and Kryptes sorts it into what came in, what went out and what is left. The
+            file is read on your device.
           </Head>
           <Scene3D name="money" className="mt-6 h-[280px] md:h-[330px]" />
         </div>
@@ -369,7 +369,7 @@ export function CodesSheet() {
   }, [step]);
 
   return (
-    <Sheet id="codes" tone="orange" title="2FA codes" building>
+    <Sheet id="codes" tone="orange" title="2FA codes">
       <div className="grid items-center gap-12 [&>*]:min-w-0 lg:grid-cols-2">
         <Head title="The code sits beside the login.">
           Move your codes from Google Authenticator, Microsoft Authenticator, Authy or Apple Passwords, and stop hunting for
@@ -466,13 +466,16 @@ const LOCKS = [
   { what: "Passwords", where: "On your device", us: "No" },
   { what: "Documents", where: "On your device", us: "No" },
   { what: "One-time links", where: "On your device", us: "No" },
-  { what: "Cards and bank accounts", where: "On our server, before saving", us: "Yes, technically" },
+  { what: "Cards and bank accounts", where: "On your device", us: "No" },
+  { what: "Bank statements", where: "On your device", us: "No" },
+  { what: "2FA codes", where: "On your device", us: "No" },
+  { what: "Your email, item counts, file sizes and times", where: "Not locked", us: "Yes" },
 ];
 
 const FAQ = [
-  ["What if I forget my master password?", "We can't reset it, because we never receive it. Anything locked with it stays locked, so keep a written copy somewhere safe."],
-  ["Why are cards handled differently?", "Card and bank details are locked by our server today, not by your device. We would rather say so here than let you assume."],
-  ["What locks the data?", "AES-256-GCM. For passwords, the key comes from your master password through PBKDF2."],
+  ["What if I forget my master password?", "Use your recovery key, which you get once when you set up the vault. We never receive either one, so if you lose both, nobody can open the vault."],
+  ["Can I leave?", "Yes. Export your passwords as a file other password managers can read, or download an encrypted backup of your items."],
+  ["What locks the data?", "AES-256-GCM, with a random key made on your device. That key is itself locked with your master password, through 600,000 rounds of PBKDF2."],
   ["Can I check this myself?", "Yes. The source code is public on GitHub, including every place your data is stored or sent."],
 ];
 
@@ -482,8 +485,7 @@ export function TrustSheet() {
   return (
     <Sheet id="trust" tone="orange" title="Who can read what">
       <Head title="Who can read what, in plain words.">
-        Not everything in Kryptes is locked the same way. This table says where each thing is locked and whether we could
-        open it.
+        This table says where each thing is locked and whether we could open it, including the few things we can see.
       </Head>
       <div data-sheet="white" className="mt-12 border">
         <div className="hidden grid-cols-3 gap-4 border-b border-foreground px-5 py-3 sm:grid">
