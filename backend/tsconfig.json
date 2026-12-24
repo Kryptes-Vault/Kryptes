@@ -4,17 +4,11 @@
     "module": "CommonJS",
     "moduleResolution": "node",
     "lib": ["ES2022"],
-    "allowJs": true,
-    "checkJs": false,
     "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "strict": true,
-    "types": ["node"],
-    "outDir": "dist",
-    "rootDir": "."
+    "noEmit": true,
+    "types": ["node"]
   },
-  "include": ["server.ts", "routes/**/*.ts", "config/**/*.ts", "services/**/*.ts", "models/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["*.ts"]
 }
