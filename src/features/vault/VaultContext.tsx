@@ -13,6 +13,7 @@ export const DEFAULT_PREFS: PrefsData = {
   folders: ["General", "Government", "Education", "Vehicle", "Certificates"],
   categories: ["Social", "Work", "Shopping", "Finance", "Other"],
   rules: {},
+  ignored: [],
 };
 const LOCK_SLOT = "kryptes.autolock";
 /** Minutes. 0 means only when the tab closes. */

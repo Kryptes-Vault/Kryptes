@@ -1,17 +1,26 @@
 /** Vault items: what each kind holds once opened, and how it is stored. */
 import { supabase } from "@/lib/supabase";
+import type { Source } from "./family";
 import { ITEM_VERSION, openText, seal } from "./crypto";
 import type { OtpEntry } from "./totp";
 
 export type PasswordData = { title: string; url: string; username: string; password: string; category: string; notes: string };
 export type NoteData = { title: string; body: string };
 export type CardData = { bank: string; holder: string; number: string; expiry: string; cvv: string; notes: string };
-export type BankData = { bank: string; holder: string; number: string; ifsc: string; accountType: string; notes: string };
+/** Missing means nobody has checked yet. */
+export type Nominee = "yes" | "no" | "";
+export type BankData = { bank: string; holder: string; number: string; ifsc: string; accountType: string; notes: string; nominee?: Nominee; nomineeName?: string };
 export type DocumentData = { name: string; folder: string; mime: string; size: number; fileKey: string; objectKey: string };
 /** Amounts are whole paise, negative for money out. */
 export type Txn = { date: string; text: string; amount: number; category: string };
 export type StatementData = { name: string; txns: Txn[] };
-export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string> };
+export type RecordType = "insurance" | "investment" | "deposit" | "pension" | "locker" | "loan" | "property" | "vehicle" | "id" | "other";
+/** One line of the family file. `source` ties it to the statement payments it was found from. */
+export type RecordData = {
+  type: RecordType; name: string; provider: string; number: string; holder: string; nominee: Nominee; nomineeName: string;
+  date: string; notice: number; paper: string; contact: string; documentId: string; notes: string; source?: Source;
+};
+export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string>; ignored: Source[] };
 
 type Kinds = {
   password: PasswordData;
@@ -21,6 +30,7 @@ type Kinds = {
   totp: OtpEntry;
   zk_document: DocumentData;
   statement: StatementData;
+  record: RecordData;
   prefs: PrefsData;
 };
 export type Kind = keyof Kinds;

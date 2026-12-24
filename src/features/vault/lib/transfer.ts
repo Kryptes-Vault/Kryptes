@@ -55,7 +55,7 @@ export async function makeBackup(items: Item[], password: string): Promise<strin
   return JSON.stringify({ format: "kryptes-backup", version: 1, iterations: KDF_ITERATIONS, salt: toB64(salt), ...box } satisfies Backup);
 }
 
-const KINDS: Kind[] = ["password", "secret", "card", "bank", "totp", "statement", "prefs"];
+const KINDS: Kind[] = ["password", "secret", "card", "bank", "totp", "statement", "record", "prefs"];
 
 export async function readBackup(text: string, password: string): Promise<Entry[]> {
   let b: Backup;

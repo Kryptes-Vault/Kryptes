@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { newPasswordProblem, RecoverySheet } from "../Gate";
 import { api, removeObject } from "../lib/api";
 import { type Item, type Kind, logAction, ofKind } from "../lib/items";
+import { recordFields } from "../lib/family";
 import { forgetPasskey, passkeysPossible, savedPasskey } from "../lib/passkey";
 import { makeBackup, passwordCsv, readBackup, readPasswordCsv, save } from "../lib/transfer";
 import { createLink, LinkReady, type Shared } from "../Share";
@@ -195,6 +196,7 @@ const label = (i: Item): Shared | null => {
   if (i.kind === "secret") return { title: i.data.title, fields: f({ Note: i.data.body }) };
   if (i.kind === "card") return { title: `${i.data.bank} card ${i.data.number.slice(-4)}`, fields: f({ "Card number": i.data.number, "Name on card": i.data.holder, Expiry: i.data.expiry }) };
   if (i.kind === "bank") return { title: `${i.data.bank} account ${i.data.number.slice(-4)}`, fields: f({ "Account number": i.data.number, IFSC: i.data.ifsc }) };
+  if (i.kind === "record") return { title: i.data.name, fields: recordFields(i.data) };
   return null;
 };
 
@@ -418,6 +420,7 @@ function Restore({ file, onClose }: { file: File; onClose: () => void }) {
                 folders: [...new Set([...vault.prefs.folders, ...prefs.folders])],
                 categories: [...new Set([...vault.prefs.categories, ...prefs.categories])],
                 rules: { ...prefs.rules, ...vault.prefs.rules },
+                ignored: [...vault.prefs.ignored, ...(prefs.ignored ?? [])],
               });
             const skipped = entries.filter((e) => e.kind !== "prefs").length - fresh.length;
             toast.success(`${fresh.length} items restored.${skipped ? ` ${skipped} were already in your vault.` : ""}`);

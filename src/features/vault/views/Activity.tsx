@@ -7,14 +7,14 @@ import { useVault } from "../VaultContext";
 type Entry = { id: string; vault_item_id: string | null; action: string; metadata: { item_type?: string } | null; created_at: string };
 const PAGE = 50;
 
-const NOUN: Record<Kind, string> = { password: "password", secret: "note", card: "card", bank: "bank account", totp: "2FA code", zk_document: "document", statement: "statement", prefs: "settings" };
+const NOUN: Record<Kind, string> = { password: "password", secret: "note", card: "card", bank: "bank account", totp: "2FA code", zk_document: "document", statement: "statement", record: "family file entry", prefs: "settings" };
 const VERB: Record<LogAction, string> = {
   create: "Added", edit: "Changed", delete: "Deleted", reveal: "Showed", copy: "Copied", share: "Made a one-time link", download: "Downloaded", import: "Imported",
   export: "Exported a copy of your vault", unlock: "Unlocked the vault", password_change: "Changed the master password",
 };
 
 const title = (i: Item) =>
-  i.kind === "card" || i.kind === "bank" ? `${i.data.bank} ${i.data.number.slice(-4)}` : i.kind === "totp" ? i.data.issuer : i.kind === "zk_document" || i.kind === "statement" ? i.data.name : i.kind === "prefs" ? "" : i.data.title;
+  i.kind === "card" || i.kind === "bank" ? `${i.data.bank} ${i.data.number.slice(-4)}` : i.kind === "totp" ? i.data.issuer : i.kind === "zk_document" || i.kind === "statement" || i.kind === "record" ? i.data.name : i.kind === "prefs" ? "" : i.data.title;
 
 export default function Activity() {
   const { userId, items } = useVault();

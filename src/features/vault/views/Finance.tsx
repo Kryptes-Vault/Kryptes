@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { FileUp, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { findRecords, newFindings } from "../lib/family";
 import type { Item, Txn } from "../lib/items";
 import { pdfWords, PdfPasswordNeeded } from "../lib/pdf";
 import {
@@ -227,6 +229,8 @@ export default function Finance() {
   const [chosen, setChosen] = useState("");
   const txns = useMemo(() => statements.flatMap((s) => s.data.txns), [statements]);
   const months = useMemo(() => byMonth(txns), [txns]);
+  const records = useItems("record");
+  const found = useMemo(() => newFindings(findRecords(txns), records.map((r) => r.data), vault.prefs.ignored).length, [txns, records, vault.prefs.ignored]);
   const month = months.find((m) => m.month === chosen) ?? months.at(-1);
   const add = <Button onClick={() => setAdding(true)}><FileUp className="h-4 w-4" /> Add statement</Button>;
 
@@ -237,6 +241,12 @@ export default function Finance() {
         <Empty title="No statements yet" action={add}>Add a CSV or PDF statement from your bank to see where your money goes each month.</Empty>
       ) : (
         <>
+          {found > 0 && (
+            <p data-sheet="orange" className="mb-5 flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-sm">
+              {found === 1 ? "1 policy, loan or saving" : `${found} policies, loans or savings`} found in your statements.
+              <Link to="/dashboard/family" className="btn btn-sm">See what was found</Link>
+            </p>
+          )}
           <Tabs label="View" value={tab} onChange={setTab} options={[["overview", "Overview"], ["statements", "Statements", statements.length]]} />
           {tab === "overview" ? (
             <div className="grid gap-5">

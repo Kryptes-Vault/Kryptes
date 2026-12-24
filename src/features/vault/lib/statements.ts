@@ -26,8 +26,7 @@ const RULES: [string, RegExp][] = [
   ["Transfers", /\bupi\b|\bneft\b|\bimps\b|\brtgs\b|transfer|\btrf\b/],
 ];
 
-/** The part of a description that stays the same between payments to one place. */
-export const payee = (text: string) =>
+export const payeeWords = (text: string) =>
   text
     .toLowerCase()
     .replace(/\b(upi|pos|neft|imps|rtgs|ach|nach|ecom|pay|payment|paid|to|from|by|dr|cr|debit|credit|p2m|p2a|ref|no|txn|india|ltd|limited|pvt|private)\b/g, " ")
@@ -35,9 +34,10 @@ export const payee = (text: string) =>
     .replace(/[^a-z&. ]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .split(" ")
-    .slice(0, 3)
-    .join(" ");
+    .split(" ");
+
+/** The part of a description that stays the same between payments to one place. */
+export const payee = (text: string) => payeeWords(text).slice(0, 3).join(" ");
 
 export function categorise(text: string, amount: number, rules: Record<string, string> = {}) {
   const own = rules[payee(text)];

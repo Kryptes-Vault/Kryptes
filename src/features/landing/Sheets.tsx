@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, RotateCcw, Search } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, RotateCcw, Search, X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { findRecords, titleOf } from "@/features/vault/lib/family";
 import { lock, totp, unlock, type Locked } from "./demoCrypto";
 import { Scene3D } from "./three/Scene3D";
 import { Head, Num, Panel, Sheet } from "./sheet";
@@ -12,6 +13,7 @@ const AREAS = [
   { area: "Documents", keep: "PDF, PNG, JPG and WebP files", does: "Search, preview, convert and download them" },
   { area: "Cards and banks", keep: "Debit and credit cards, bank accounts", does: "Look one up, hidden until you ask" },
   { area: "Finance", keep: "Bank statements", does: "See what came in and where it went" },
+  { area: "Family file", keep: "Policies, loans, savings and property", does: "Find them in statements, and see who the nominee is" },
   { area: "2FA codes", keep: "Google, Microsoft, Authy and Apple codes", does: "Read the current code beside its login" },
   { area: "Sharing", keep: "One secret at a time", does: "Send a link that works once" },
 ];
@@ -346,6 +348,82 @@ export function FinanceSheet() {
 
 /* ------------------------------------------------------------ S-06 */
 
+const LINES = [
+  ["2026-10-01", "UPI-CORNER STORE", 640],
+  ["2026-10-03", "ACH D-LIC OF INDIA", 2450],
+  ["2026-10-05", "UPI-METRO RECHARGE", 500],
+  ["2026-10-05", "NACH-HOME LOAN EMI", 18200],
+  ["2026-10-07", "SIP-INDIAN CLEARING CORP", 5000],
+  ["2026-10-12", "UPI-VEGETABLES", 320],
+  ["2026-10-15", "LOCKER RENT 2026-27", 3540],
+] as const;
+/** The same finder the vault uses, so this example cannot promise more than the product does. */
+const FOUND = LINES.map(([date, text, amount]) => findRecords([{ date, text, amount: -amount * 100, category: "" }])[0]);
+const NOTES = [
+  { paper: "Steel cupboard, blue folder", nominee: true },
+  { paper: "With the house papers", nominee: null },
+  { paper: "In email", nominee: false },
+  { paper: "Key in the study", nominee: true },
+];
+
+export function FamilySheet() {
+  const [open, setOpen] = useState(false);
+  const found = FOUND.filter(Boolean);
+  return (
+    <Sheet id="family" tone="orange" title="Family file">
+      <Head title="Find what your family should know about.">
+        A premium here, an EMI there. Kryptes spots the policies, loans and savings hiding in your bank statement, on your
+        device, and keeps them in one file: where the papers are, who the nominee is and when each one is due.
+      </Head>
+      <div className="mt-12 grid items-start gap-6 [&>*]:min-w-0 lg:grid-cols-2">
+        <Panel
+          label="1. Example statement"
+          action={
+            <button type="button" aria-pressed={open} onClick={() => setOpen(!open)} className="btn btn-sm">
+              {open ? <RotateCcw className="h-4 w-4" /> : <Search className="h-4 w-4" />}{open ? "Start over" : "Find what matters"}
+            </button>
+          }
+        >
+          <ul>
+            {LINES.map(([date, text, amount], i) => (
+              <li key={text} className={cn("mono flex justify-between gap-4 border-b px-4 py-3 text-[13px] transition-[opacity,background-color] duration-300 last:border-b-0 motion-reduce:transition-none", open && (FOUND[i] ? "bg-accent font-semibold" : "opacity-60"))}>
+                <span className="min-w-0 break-words"><span className="mr-3 hidden text-muted-foreground sm:inline">{date.slice(8)} Oct</span>{text}</span>
+                <span className="shrink-0">{rupees(amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel label="2. Family file">
+          <div aria-live="polite">
+            {open ? (
+              <ul className="settle">
+                {found.map((f, i) => (
+                  <li key={f.provider} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-4 last:border-b-0">
+                    <div>
+                      <h3 className="font-semibold">{titleOf(f)}</h3>
+                      <p className="text-sm text-muted-foreground">{NOTES[i].paper}</p>
+                    </div>
+                    {NOTES[i].nominee !== null && (
+                      <span className={cn("flex items-center gap-1.5 text-sm font-semibold", !NOTES[i].nominee && "tint")}>
+                        {NOTES[i].nominee ? <Check aria-hidden className="h-4 w-4" /> : <X aria-hidden className="h-4 w-4" />}{NOTES[i].nominee ? "Has a nominee" : "No nominee"}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="grid min-h-[17rem] place-items-center px-6 text-center text-muted-foreground">Empty until you look. Press the button on the statement.</p>
+            )}
+          </div>
+          {open && <p className="border-t px-4 py-3 text-sm text-muted-foreground">Kryptes suggests the names. You add where the papers are and who the nominee is.</p>}
+        </Panel>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------ S-07 */
+
 const ACCOUNTS = [
   { name: "Email", secret: "JBSWY3DPEHPK3PXP" },
   { name: "Work login", secret: "KRSXG5CTMVRXEZLU" },
@@ -369,7 +447,7 @@ export function CodesSheet() {
   }, [step]);
 
   return (
-    <Sheet id="codes" tone="orange" title="2FA codes">
+    <Sheet id="codes" tone="white" title="2FA codes">
       <div className="grid items-center gap-12 [&>*]:min-w-0 lg:grid-cols-2">
         <Head title="The code sits beside the login.">
           Move your codes from Google Authenticator, Microsoft Authenticator, Authy or Apple Passwords, and stop hunting for
@@ -402,7 +480,7 @@ export function CodesSheet() {
   );
 }
 
-/* ------------------------------------------------------------ S-07 */
+/* ------------------------------------------------------------ S-08 */
 
 const LINK_STATES = [
   { title: "Waiting to be opened", body: "The note is locked. The key is the part of the link after the #.", next: "Open the link" },
@@ -414,7 +492,7 @@ export function SharingSheet() {
   const [state, setState] = useState(0);
   const s = LINK_STATES[state];
   return (
-    <Sheet id="sharing" tone="white" title="One-time link">
+    <Sheet id="sharing" tone="orange" title="One-time link">
       <div className="grid gap-12 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>
           <Head title="Send a secret that works once.">
@@ -460,14 +538,14 @@ export function SharingSheet() {
   );
 }
 
-/* ------------------------------------------------------------ S-08 */
+/* ------------------------------------------------------------ S-09 */
 
 const LOCKS = [
   { what: "Passwords", where: "On your device", us: "No" },
   { what: "Documents", where: "On your device", us: "No" },
   { what: "One-time links", where: "On your device", us: "No" },
   { what: "Cards and bank accounts", where: "On your device", us: "No" },
-  { what: "Bank statements", where: "On your device", us: "No" },
+  { what: "Bank statements and family file", where: "On your device", us: "No" },
   { what: "2FA codes", where: "On your device", us: "No" },
   { what: "Your email, item counts, file sizes and times", where: "Not locked", us: "Yes" },
 ];
@@ -483,7 +561,7 @@ export const REPO = "https://github.com/Kryptes-Vault/Kryptes";
 
 export function TrustSheet() {
   return (
-    <Sheet id="trust" tone="orange" title="Who can read what">
+    <Sheet id="trust" tone="white" title="Who can read what">
       <Head title="Who can read what, in plain words.">
         This table says where each thing is locked and whether we could open it, including the few things we can see.
       </Head>

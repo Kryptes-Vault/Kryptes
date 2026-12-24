@@ -41,7 +41,7 @@ function Thumb({ doc }: { doc: Doc }) {
 }
 
 /** PDFs are drawn page by page here, because phones do not show them inside a page and the browser's viewer would need a looser security policy. */
-function Preview({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+export function Preview({ doc, onClose }: { doc: Doc; onClose: () => void }) {
   const [pages, setPages] = useState<string[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {

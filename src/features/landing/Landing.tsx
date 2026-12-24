@@ -4,7 +4,7 @@ import { ArrowRight, Github } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Cover } from "./Cover";
 import { SheetIndex } from "./SheetIndex";
-import { CardsSheet, CodesSheet, DocumentsSheet, FinanceSheet, PasswordsSheet, REPO, SharingSheet, TrustSheet, VaultSheet } from "./Sheets";
+import { CardsSheet, CodesSheet, DocumentsSheet, FamilySheet, FinanceSheet, PasswordsSheet, REPO, SharingSheet, TrustSheet, VaultSheet } from "./Sheets";
 import { Mark } from "./sheet";
 import "./landing.css";
 
@@ -47,6 +47,7 @@ export default function Landing() {
         <DocumentsSheet />
         <CardsSheet />
         <FinanceSheet />
+        <FamilySheet />
         <CodesSheet />
         <SharingSheet />
         <TrustSheet />

@@ -1,6 +1,6 @@
 /** The signed-in app: the gate, the navigation and whichever section is open. */
-import { lazy, Suspense, useState } from "react";
-import { CreditCard, FileText, History, KeyRound, LineChart, Lock, type LucideIcon, Menu, Settings as Cog, ShieldCheck } from "lucide-react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { CreditCard, FileText, History, KeyRound, LineChart, Lock, type LucideIcon, Menu, Settings as Cog, ShieldCheck, Users } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,6 +10,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/martian-mono/wdth.css";
 import "@/features/landing/landing.css";
 import { Gate, SecondStepGate } from "./Gate";
+import { attention, urgent } from "./lib/family";
 import { IconButton, Modal, Problem } from "./ui";
 import { useVault, VaultProvider } from "./VaultContext";
 import Activity from "./views/Activity";
@@ -18,6 +19,7 @@ import Documents from "./views/Documents";
 import Passwords from "./views/Passwords";
 
 const Codes = lazy(() => import("./views/Codes"));
+const Family = lazy(() => import("./views/Family"));
 const Finance = lazy(() => import("./views/Finance"));
 const Settings = lazy(() => import("./views/Settings"));
 
@@ -26,18 +28,20 @@ const VIEWS: [string, string, LucideIcon][] = [
   ["documents", "Documents", FileText],
   ["banking", "Cards and banks", CreditCard],
   ["finance", "Finance", LineChart],
+  ["family", "Family file", Users],
   ["authenticator", "2FA codes", ShieldCheck],
   ["activity", "Activity", History],
   ["settings", "Settings", Cog],
 ];
 
-function Links({ view, onGo }: { view: string; onGo?: () => void }) {
+function Links({ view, alerts, onGo }: { view: string; alerts: number; onGo?: () => void }) {
   return (
     <ul className="grid gap-1">
       {VIEWS.map(([id, label, Icon]) => (
         <li key={id}>
           <Link to={`/dashboard/${id}`} onClick={onGo} aria-current={view === id ? "page" : undefined} className={cn("flex min-h-11 items-center gap-3 px-3 text-[15px] font-medium", view === id ? "bg-[hsl(var(--btn))] text-[hsl(var(--btn-ink))]" : "hover:bg-accent")}>
             <Icon aria-hidden className="h-[18px] w-[18px]" /> {label}
+            {id === "family" && alerts > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full border border-current px-1 text-xs font-bold tabular-nums">{alerts}<span className="sr-only"> need attention</span></span>}
           </Link>
         </li>
       ))}
@@ -49,6 +53,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
   const vault = useVault();
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
+  const alerts = useMemo(() => urgent(attention(vault.items)), [vault.items]);
   const lock = (
     <button type="button" onClick={vault.lock} className="btn btn-sm btn-line"><Lock className="h-4 w-4" /> Lock</button>
   );
@@ -57,7 +62,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2 focus:text-black">Skip to content</a>
       <aside data-sheet="orange" className="grid-paper sticky top-0 hidden h-dvh flex-col border-r p-4 lg:flex">
         <Link to="/" className="mb-6 flex items-center gap-2.5 px-3 pt-2 text-xl font-extrabold [font-stretch:115%]">Kryptes</Link>
-        <nav aria-label="Vault"><Links view={view} /></nav>
+        <nav aria-label="Vault"><Links view={view} alerts={alerts} /></nav>
         <div className="mt-auto grid gap-3 px-1">
           <p className="truncate text-sm" title={user?.email}>{user?.email}</p>
           {lock}
@@ -67,7 +72,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
         <Link to="/" className="text-lg font-extrabold [font-stretch:115%]">Kryptes</Link>
         <div className="flex items-center gap-1">
           {lock}
-          <IconButton label="Menu" className="h-11 w-11 !text-white hover:!text-white" onClick={() => setMenu(true)}><Menu className="h-5 w-5" /></IconButton>
+          <IconButton label={alerts ? `Menu, ${alerts} need attention` : "Menu"} className="relative h-11 w-11 !text-white hover:!text-white" onClick={() => setMenu(true)}><Menu className="h-5 w-5" />{alerts > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-white" />}</IconButton>
         </div>
       </header>
       <main id="main" data-sheet="white" className="min-h-[calc(100dvh-3.5rem)] min-w-0 px-4 py-6 sm:px-8 lg:min-h-dvh lg:py-9">
@@ -81,6 +86,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
               {view === "documents" && <Documents />}
               {view === "banking" && <Banking />}
               {view === "finance" && <Finance />}
+              {view === "family" && <Family />}
               {view === "authenticator" && <Codes />}
               {view === "activity" && <Activity />}
               {view === "settings" && <Settings onSignOut={onSignOut} />}
@@ -90,7 +96,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
       </main>
       {menu && (
         <Modal title="Go to" onClose={() => setMenu(false)}>
-          <nav aria-label="Vault"><Links view={view} onGo={() => setMenu(false)} /></nav>
+          <nav aria-label="Vault"><Links view={view} alerts={alerts} onGo={() => setMenu(false)} /></nav>
         </Modal>
       )}
     </div>

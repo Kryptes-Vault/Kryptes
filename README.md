@@ -18,6 +18,7 @@ Everything in the vault is encrypted in your browser before it is saved. The dat
 | **Documents** | PDF, PNG, JPG and WebP files up to 25 MB, each with its own key. Folders, preview, download as PDF, Word or picture |
 | **Cards and banks** | Card number check, masked details, one-time share links |
 | **Finance** | Reads PDF (also password-protected) and CSV bank statements on the device. Totals, categories that learn, monthly comparison |
+| **Family file** | Finds policies, loans, savings and lockers in saved statements. Keeps their papers, nominees and due dates, with reminders and a calendar file |
 | **2FA codes** | Real TOTP codes from a QR picture, camera, setup key or a Google Authenticator export |
 | **Activity** | What was added, shown, copied, shared or deleted, from any device |
 | **Settings** | Master password, recovery key, auto-lock, passkey unlock, two-step sign-in, CSV import, encrypted backup, plain export, delete vault or account |

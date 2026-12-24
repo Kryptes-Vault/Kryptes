@@ -10,9 +10,10 @@ export const SHEETS = [
   { id: "documents", no: "S-03", label: "Documents" },
   { id: "cards", no: "S-04", label: "Cards" },
   { id: "finance", no: "S-05", label: "Finance" },
-  { id: "codes", no: "S-06", label: "2FA codes" },
-  { id: "sharing", no: "S-07", label: "Sharing" },
-  { id: "trust", no: "S-08", label: "Trust" },
+  { id: "family", no: "S-06", label: "Family file" },
+  { id: "codes", no: "S-07", label: "2FA codes" },
+  { id: "sharing", no: "S-08", label: "Sharing" },
+  { id: "trust", no: "S-09", label: "Trust" },
 ] as const;
 
 export type SheetId = (typeof SHEETS)[number]["id"];

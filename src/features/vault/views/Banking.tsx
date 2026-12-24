@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pencil, Plus, Share2, Trash2 } from "lucide-react";
 import { BANKS } from "../lib/banks";
-import { type BankData, type CardData, type Item, logAction } from "../lib/items";
+import { type BankData, type CardData, type Item, logAction, type Nominee } from "../lib/items";
 import { ShareModal } from "../Share";
 import { Area, Button, Confirm, Empty, Field, Form, Head, IconButton, Line, Mark, Modal, Pick, SecretField, Tabs, useJob } from "../ui";
 import { useItems, useVault } from "../VaultContext";
@@ -18,7 +18,7 @@ export function validCard(n: string) {
 export const network = (n: string) =>
   /^(60|65|81|82|508)/.test(n) ? "RuPay" : /^4/.test(n) ? "Visa" : /^(5[1-5]|2[2-7])/.test(n) ? "Mastercard" : /^3[47]/.test(n) ? "Amex" : /^3[068]/.test(n) ? "Diners" : "";
 
-function CardForm({ item, onClose }: { item?: Item<"card">; onClose: () => void }) {
+export function CardForm({ item, onClose }: { item?: Item<"card">; onClose: () => void }) {
   const vault = useVault();
   const job = useJob();
   const [d, setD] = useState<CardData>(item?.data ?? { bank: "", holder: "", number: "", expiry: "", cvv: "", notes: "" });
@@ -56,7 +56,17 @@ function CardForm({ item, onClose }: { item?: Item<"card">; onClose: () => void 
 
 const Banks = () => <datalist id="kl-banks">{BANKS.map((b) => <option key={b} value={b} />)}</datalist>;
 
-function BankForm({ item, onClose }: { item?: Item<"bank">; onClose: () => void }) {
+type NomineeData = { nominee?: Nominee; nomineeName?: string };
+export function NomineeFields({ nominee = "", nomineeName = "", onChange }: NomineeData & { onChange: (n: NomineeData) => void }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Pick label="Nominee" options={[["", "Not checked yet"], ["yes", "Has a nominee"], ["no", "No nominee"]]} value={nominee} onChange={(e) => onChange({ nominee: e.target.value as Nominee, nomineeName })} />
+      {nominee === "yes" && <Field label="Nominee's name" value={nomineeName} onChange={(e) => onChange({ nominee, nomineeName: e.target.value })} />}
+    </div>
+  );
+}
+
+export function BankForm({ item, onClose }: { item?: Item<"bank">; onClose: () => void }) {
   const vault = useVault();
   const job = useJob();
   const [d, setD] = useState<BankData>(item?.data ?? { bank: "", holder: "", number: "", ifsc: "", accountType: "Savings", notes: "" });
@@ -64,7 +74,8 @@ function BankForm({ item, onClose }: { item?: Item<"bank">; onClose: () => void 
   const save = async () => {
     const ok = await job.run(async () => {
       if (d.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(d.ifsc)) throw new Error("An IFSC code has 11 characters, such as HDFC0001234.");
-      await (item ? vault.update(item, d) : vault.add("bank", d));
+      const bank = { ...d, nominee: d.nominee ?? "", nomineeName: d.nominee === "yes" ? d.nomineeName : "" };
+      await (item ? vault.update(item, bank) : vault.add("bank", bank));
     });
     if (ok) onClose();
   };
@@ -78,6 +89,7 @@ function BankForm({ item, onClose }: { item?: Item<"bank">; onClose: () => void 
           <Field label="IFSC" className="[&_input]:mono" value={d.ifsc} onChange={(e) => setD({ ...d, ifsc: e.target.value.toUpperCase().trim() })} />
           <Pick label="Type" options={["Savings", "Current", "Salary", "NRE", "NRO", "Other"]} value={d.accountType} onChange={set("accountType")} />
         </div>
+        <NomineeFields nominee={d.nominee} nomineeName={d.nomineeName} onChange={(n) => setD({ ...d, ...n })} />
         <Area label="Notes" value={d.notes} onChange={set("notes")} />
         <Banks />
       </Form>
@@ -161,6 +173,8 @@ export default function Banking() {
               <Line label="Account holder" value={item.data.holder} />
               <Line label="Account number" secret value={item.data.number} onReveal={log("reveal", item)} onCopy={log("copy", item)} />
               <Line label="IFSC" value={item.data.ifsc} />
+              <p className="mt-1 text-xs text-muted-foreground">Nominee</p>
+              <p className="text-sm">{item.data.nominee === "yes" ? item.data.nomineeName || "Yes" : item.data.nominee === "no" ? "None" : "Not checked"}</p>
               {item.data.notes && <p className="mt-2 whitespace-pre-wrap break-words border-t pt-2 text-sm text-muted-foreground">{item.data.notes}</p>}
             </li>
           ))}
