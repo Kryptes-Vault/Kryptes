@@ -10,7 +10,7 @@ Do these in order. The web app needs the database change first.
    - `https://YOUR_SITE/auth/reset`
    - the same two for `http://localhost:5173`
 3. **Authentication, Multi-Factor**: turn on authenticator apps (TOTP).
-4. **Authentication, Providers**: turn on the sign-in services you want.
+4. **Authentication, Providers**: turn on the sign-in services you want, then name them in `VITE_SIGN_IN_WITH` so their buttons appear.
 5. **Email.** Every email is sent by the function in `supabase/functions/mailer`: Gmail first, and Resend when Gmail fails.
    - Deploy it with JWT verification off. It checks each call itself.
    - Under **Edge Functions, Secrets**, set `GMAIL_APP_PASSWORD`.
@@ -59,6 +59,7 @@ No longer used: `REDIS_URL`, `SESSION_SECRET`, `API_BASE_URL`, and the Bitwarden
 |----------|-------|
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | The publishable key (`sb_publishable_...`), or the older public "anon" key |
+| `VITE_SIGN_IN_WITH` | Optional list of sign-in buttons to show: `google`, `azure`, `x`, `linkedin_oidc`, separated by commas |
 | `VITE_BACKEND_URL` | Optional. Without it, `/api` goes to the server named in `vercel.json` |
 
 If you use another server address, or a custom Supabase domain, change it in `vercel.json` too: its security policy lists the allowed addresses.

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { getOAuthRedirectUrl, getProviderOptions } from "@/lib/oauthRedirect";
+import { getOAuthRedirectUrl, getProviderOptions, signInWith } from "@/lib/oauthRedirect";
 import { isSupabaseConfigured, supabase, supabaseConfigNotice } from "@/lib/supabase";
 
 function useRun() {
@@ -108,15 +108,19 @@ export function SignUp() {
         <h2 className="text-xl font-bold [font-stretch:108%]">Create your account</h2>
         <p className="mt-1 text-sm text-muted-foreground">Start with one password or one document.</p>
       </div>
-      <button type="button" className="btn btn-line" disabled={busy} onClick={google}>
-        <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-[hsl(var(--tint))] text-[13px] font-bold text-white">G</span>
-        Continue with Google
-      </button>
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" />
-        <span className="caps text-muted-foreground">or email</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      {signInWith("google") && (
+        <>
+          <button type="button" className="btn btn-line" disabled={busy} onClick={google}>
+            <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-[hsl(var(--tint))] text-[13px] font-bold text-white">G</span>
+            Continue with Google
+          </button>
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-border" />
+            <span className="caps text-muted-foreground">or email</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
       <form onSubmit={create} className="flex flex-col gap-3.5">
         <label className="grid gap-1.5 text-sm font-medium" htmlFor="kl-email">
           Email

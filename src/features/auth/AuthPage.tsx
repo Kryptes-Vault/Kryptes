@@ -8,7 +8,7 @@ import "@/features/landing/landing.css";
 import { ConfirmEmail, SignUp } from "@/features/landing/SignUp";
 import { SecondStepGate } from "@/features/vault/Gate";
 import { Button, Field, Form, Problem, SecretField, useJob } from "@/features/vault/ui";
-import { getOAuthRedirectUrl, getProviderOptions } from "@/lib/oauthRedirect";
+import { getOAuthRedirectUrl, getProviderOptions, signInWith } from "@/lib/oauthRedirect";
 import { isSupabaseConfigured, supabase, supabaseConfigNotice } from "@/lib/supabase";
 
 export function Sheet({ children }: { children: ReactNode }) {
@@ -25,6 +25,7 @@ export function Sheet({ children }: { children: ReactNode }) {
 }
 
 const PROVIDERS = [["google", "Google"], ["azure", "Microsoft"], ["x", "X"], ["linkedin_oidc", "LinkedIn"]] as const;
+const SHOWN = PROVIDERS.filter(([id]) => signInWith(id));
 
 type EmailProps = { email: string; setEmail: (email: string) => void };
 
@@ -43,12 +44,16 @@ function SignIn({ email, setEmail }: EmailProps) {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-bold [font-stretch:108%]">Sign in</h1>
-      <div className="grid grid-cols-2 gap-2">
-        {PROVIDERS.map(([id, name]) => <Button key={id} tone="line" className="!min-h-11" disabled={job.busy} onClick={() => provider(id)}>{name}</Button>)}
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" /><span className="caps text-muted-foreground">or email</span><span className="h-px flex-1 bg-border" />
-      </div>
+      {SHOWN.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {SHOWN.map(([id, name]) => <Button key={id} tone="line" className="!min-h-11" disabled={job.busy} onClick={() => provider(id)}>{name}</Button>)}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-border" /><span className="caps text-muted-foreground">or email</span><span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
       <Form
         submit="Sign in" busy={job.busy} error={job.error}
         onSubmit={() =>

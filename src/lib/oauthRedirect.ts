@@ -64,6 +64,10 @@ export function getOAuthRedirectUrl(): string {
 
 type OAuthProvider = "google" | "x" | "azure" | "linkedin_oidc";
 
+/** The sign-in services turned on in Supabase. Only these get a button. Set VITE_SIGN_IN_WITH to a list such as "google,azure". */
+const ENABLED = (import.meta.env.VITE_SIGN_IN_WITH ?? "").split(",").map((s) => s.trim());
+export const signInWith = (provider: OAuthProvider) => ENABLED.includes(provider);
+
 interface ProviderOAuthOptions {
   queryParams?: Record<string, string>;
   scopes?: string;
