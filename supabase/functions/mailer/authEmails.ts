@@ -27,6 +27,7 @@ export type Sheet = {
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const NOT_YOU = "If you did not ask for this, ignore this email. Nothing changes until the code is used.";
 const NEVER = "Kryptes never asks for your master password or recovery key.";
+const SITE = "https://kryptes.vercel.app";
 const SANS = "font-family:Archivo,Arial,Helvetica,sans-serif";
 const MONO = "font-family:'Martian Mono',Menlo,Consolas,'Courier New',monospace";
 
@@ -43,8 +44,9 @@ export function sheet(to: string, subject: string, s: Sheet): Message {
 <div style="display:none;max-height:0;overflow:hidden">${escape(s.lines[0] ?? s.title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff4eb"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #c84a04">
-<tr><td bgcolor="#c84a04" style="background:#c84a04;padding:20px 28px">
+<tr><td bgcolor="#c84a04" style="background:#c84a04;padding:16px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="60"><img src="${SITE}/kryptes.png" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0"></td>
 <td style="${SANS};font-size:22px;font-weight:bold;color:#ffffff">Kryptes</td>
 <td align="right" style="${MONO};font-size:11px;color:#ffffff">${escape(s.tag)}</td></tr></table></td></tr>
 <tr><td style="padding:32px 28px 28px">
@@ -81,7 +83,7 @@ const CHANGED: Record<string, [subject: string, line: (d: EmailData, u: HookPayl
   identity_unlinked_notification: ["A way to sign in was removed", (d) => `Signing in with ${d.provider || "another service"} was removed from your account.`],
 };
 
-export function messagesFor({ user, email_data: d }: HookPayload, supabaseUrl: string, site = "https://kryptes.vercel.app"): Message[] {
+export function messagesFor({ user, email_data: d }: HookPayload, supabaseUrl: string, site = SITE): Message[] {
   const type = d.email_action_type;
   const changed = CHANGED[type];
   if (changed) {
