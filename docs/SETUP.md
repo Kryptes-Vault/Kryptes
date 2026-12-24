@@ -4,7 +4,7 @@ Do these in order. The web app needs the database change first.
 
 ## 1. Supabase
 
-1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `010` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because new projects do not open tables to the app by default.
+1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `011` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
 2. **Authentication, URL Configuration**: set the site URL and add these redirect URLs for each address you use:
    - `https://YOUR_SITE/auth/callback`
    - `https://YOUR_SITE/auth/reset`
