@@ -1,12 +1,12 @@
 /**
- * Every Kryptes email leaves from here. Gmail first, Brevo when Gmail fails.
+ * Every Kryptes email leaves from here. Gmail first, Resend when Gmail fails.
  *
  * Two kinds of call:
  *   - Supabase Auth (Authentication, Hooks, Send Email), signed with SEND_EMAIL_HOOK_SECRET.
  *   - { job: "<id>" } for a row in mail_jobs. Only the database and the Kryptes server can make such a row, and each is
  *     sent once, so knowing this address lets nobody send anything. That is why the function needs no key of its own.
  *
- * Secrets: GMAIL_USER, GMAIL_APP_PASSWORD, SEND_EMAIL_HOOK_SECRET, and BREVO_API_KEY for the backup.
+ * Secrets: GMAIL_USER, GMAIL_APP_PASSWORD, SEND_EMAIL_HOOK_SECRET, and RESEND_API_KEY for the backup.
  */
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@11.1.0";
@@ -37,23 +37,24 @@ const gmail = () => {
   return nodemailer.createTransport({ host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PORT") || 465), secure: true, auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000 });
 };
 
-async function viaBrevo(m: Message) {
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+/** Without a domain of its own (RESEND_FROM), a Resend account can email only its owner. That is enough for the warnings. */
+async function viaResend(m: Message) {
+  const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { "api-key": env("BREVO_API_KEY"), "Content-Type": "application/json" },
-    body: JSON.stringify({ sender: { name: "Kryptes", email: env("BREVO_SENDER") || env("GMAIL_USER") }, to: [{ email: m.to }], subject: m.subject, textContent: m.text, htmlContent: m.html }),
+    headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env("RESEND_FROM") || "Kryptes <onboarding@resend.dev>", to: [m.to], subject: m.subject, text: m.text, html: m.html }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`Brevo answered ${res.status}: ${(await res.text()).slice(0, 120)}`);
+  if (!res.ok) throw new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 120)}`);
 }
 
-/** Tells the owner once a day at most, and through Brevo, because Gmail is what broke. */
+/** Tells the owner once a day at most, and through Resend, because Gmail is what broke. */
 async function warnOwner(cause: unknown) {
   console.error("[gmail]", text(cause));
-  if (!env("BREVO_API_KEY")) return;
+  if (!env("RESEND_API_KEY")) return;
   const { data: to, error } = await db().rpc("claim_mail_alert");
   if (error) throw new Error(error.message);
-  if (to) await viaBrevo(mailBroken(to, { reason: text(cause), when: now(), refused: (cause as { code?: string }).code === "EAUTH" }));
+  if (to) await viaResend(mailBroken(to, { reason: text(cause), when: now(), refused: (cause as { code?: string }).code === "EAUTH" }));
 }
 
 async function send(m: Message) {
@@ -61,9 +62,9 @@ async function send(m: Message) {
     await gmail().sendMail({ from: `"Kryptes" <${env("GMAIL_USER")}>`, ...m });
   } catch (e) {
     background(warnOwner(e));
-    // A refused address is not Gmail's fault, and Brevo would refuse it too
-    if (!env("BREVO_API_KEY") || (e as { code?: string }).code === "EENVELOPE") throw e;
-    await viaBrevo(m);
+    // A refused address is not Gmail's fault, and Resend would refuse it too
+    if (!env("RESEND_API_KEY") || (e as { code?: string }).code === "EENVELOPE") throw e;
+    await viaResend(m);
   }
 }
 

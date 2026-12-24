@@ -120,7 +120,7 @@ export const mailBroken = (to: string, a: { reason: string; when: string; refuse
   sheet(to, "Action needed: Kryptes cannot send email through Gmail", {
     tag: "Owner", title: a.refused ? "Gmail no longer accepts our app password" : "Gmail is not taking our emails",
     lines: a.refused
-      ? ["Google has cancelled the app password that Kryptes uses, or it was changed.", "Create a new app password. Then replace GMAIL_APP_PASSWORD in Supabase, under Edge Functions, Secrets."]
+      ? ["Google has cancelled the app password that Kryptes uses, or it was changed.", "Create a new app password. Then replace GMAIL_APP_PASSWORD in Supabase, under Edge Functions, Secrets.", "Until then, codes for signing up and resetting a password may not reach people."]
       : ["Kryptes could not send through Gmail. If the reason below mentions a limit, it clears by itself within a day.", "This email came through the backup sender."],
     facts: [["First seen", a.when], ["Reason", a.reason]], link: a.refused ? ["Open app passwords", "https://myaccount.google.com/apppasswords"] : undefined, end: "",
   });
