@@ -1,5 +1,9 @@
 # Kryptes documentation
 
+Start with the [README](../README.md) for how Kryptes works now and [SETUP.md](./SETUP.md) for how to deploy it.
+
+> The other documents describe earlier versions, with Redis sessions, Bitwarden, Google Drive and server-side encryption. They are kept as history. Where they disagree with the two above, they are out of date.
+
 Documentation is grouped by **topic**. Paths are from the repository root (e.g. `docs/encryption/...`).
 
 ---
