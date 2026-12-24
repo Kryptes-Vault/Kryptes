@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/martian-mono/wdth.css";
 import "@/features/landing/landing.css";
+import { EmergencyBanner } from "./Emergency";
 import { Gate, SecondStepGate } from "./Gate";
 import { attention, urgent } from "./lib/family";
 import { IconButton, Modal, Problem } from "./ui";
@@ -77,6 +78,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
       </header>
       <main id="main" data-sheet="white" className="min-h-[calc(100dvh-3.5rem)] min-w-0 px-4 py-6 sm:px-8 lg:min-h-dvh lg:py-9">
         <div className="mx-auto max-w-6xl">
+          <EmergencyBanner />
           {vault.error && <div className="mb-5"><Problem>{vault.error}</Problem></div>}
           {!vault.ready && !vault.error ? (
             <p role="status" className="py-20 text-center text-sm text-muted-foreground">Opening your vault on this device…</p>

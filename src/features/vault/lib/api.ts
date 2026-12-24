@@ -4,16 +4,10 @@ import { supabase } from "@/lib/supabase";
 /** Empty means same origin: the dev proxy locally, the rewrite in vercel.json when hosted. */
 const BASE = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) throw new Error("You are signed out. Sign in again.");
+async function call<T>(path: string, init: RequestInit, auth: Record<string, string>): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, {
-      ...init,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
-      signal: init.signal ?? AbortSignal.timeout(30_000),
-    });
+    res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...auth }, signal: init.signal ?? AbortSignal.timeout(30_000) });
   } catch {
     throw new Error("The Kryptes server did not answer. Try again in a minute.");
   }
@@ -21,6 +15,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok || !body) throw new Error(body?.error ?? "The Kryptes server is not available right now.");
   return body;
 }
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("You are signed out. Sign in again.");
+  return call(path, init, { Authorization: `Bearer ${data.session.access_token}` });
+}
+/** For pages that work without an account. */
+export const post = <T>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) }, {});
 
 export const MAX_FILE = 25 * 1024 * 1024;
 

@@ -16,7 +16,7 @@ const ACCEPT: Record<string, string> = { "application/pdf": "PDF", "image/png": 
 const isImage = (d: DocumentData) => d.mime.startsWith("image/");
 const size = (n: number) => (n < 1024 ** 2 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
 
-const openDoc = async (d: DocumentData) => decryptFile(await getObject(d.objectKey), d.fileKey, d.mime);
+const openDoc = async (d: DocumentData, fetchFile = getObject) => decryptFile(await fetchFile(d.objectKey), d.fileKey, d.mime);
 
 /** Decrypts the small previews one after another, so a full folder does not start dozens of downloads. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -41,14 +41,15 @@ function Thumb({ doc }: { doc: Doc }) {
 }
 
 /** PDFs are drawn page by page here, because phones do not show them inside a page and the browser's viewer would need a looser security policy. */
-export function Preview({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+export function Preview({ doc, onClose, fetchFile }: { doc: Doc; onClose: () => void; fetchFile?: typeof getObject }) {
+  const get = useRef(fetchFile);
   const [pages, setPages] = useState<string[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     let made: string[] = [];
     let gone = false;
     (async () => {
-      const blob = await openDoc(doc.data);
+      const blob = await openDoc(doc.data, get.current);
       const pictures = isImage(doc.data) ? [blob] : await pdfToImages(await blob.arrayBuffer(), "image/jpeg");
       if (gone) return;
       made = pictures.map((p) => URL.createObjectURL(p));

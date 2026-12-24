@@ -12,7 +12,7 @@ function Page({ title, sections, contact }: { title: string; sections: [string, 
         <div className="mx-auto max-w-3xl">
           <Link to="/" className="text-lg font-extrabold [font-stretch:115%]">Kryptes</Link>
           <h1 className="display mt-8 text-[clamp(2.2rem,6vw,3.75rem)]">{title}</h1>
-          <p className="mt-4 text-sm">Effective December 23, 2026</p>
+          <p className="mt-4 text-sm">Effective December 24, 2026</p>
         </div>
       </header>
       <main data-sheet="white" className="px-5 py-12">
@@ -40,7 +40,8 @@ export const Privacy = () => (
       ["Signing in", <p key="a">Google, Microsoft, X and LinkedIn sign-in is used only to identify you. We do not read your emails, posts or contacts.</p>],
       ["Bank statements", <p key="a">Statements are read and sorted on your device. Only the encrypted result is saved. The original file is not uploaded.</p>],
       ["One-time links", <p key="a">A shared secret is encrypted on your device. Its key is only in the link itself and is never sent to us. The secret is deleted when it is opened. A link nobody opens stops working when it expires.</p>],
-      ["Who stores the data", <p key="a">Accounts and the encrypted vault are stored with Supabase, encrypted files with Cloudflare R2. The website runs on Vercel and the server on Render. Sign-in emails are sent through an email provider.</p>],
+      ["Emergency access", <p key="a">If you print an emergency sheet, its key is made on your device and is never sent to us. We store a copy of your vault key that only the sheet can unlock, what you allowed it to open, and when it was used. When someone uses the sheet, we email you and wait the number of days you chose. Unless you stop it, we then give them the encrypted items you allowed.</p>],
+      ["Who stores the data", <p key="a">Accounts and the encrypted vault are stored with Supabase, encrypted files with Cloudflare R2. The website runs on Vercel and the server on Render. Sign-in and emergency emails are sent through an email provider.</p>],
       ["No selling, no ads, no AI training", <p key="a">We do not sell your data, use it for advertising, or use it to train AI models.</p>],
       ["Deleting your data", <p key="a">Settings, Account has buttons to empty your vault or close your account. Both delete your items and files. Settings, Your data lets you download an encrypted backup first.</p>],
       ["Jurisdiction", <p key="a">Legal matters are governed by the laws of Hyderabad, India.</p>],
@@ -55,6 +56,7 @@ export const Terms = () => (
     sections={[
       ["Acceptance", <p key="a">By using Kryptes, you agree to these terms. If you do not agree, do not use the app.</p>],
       ["Your master password and recovery key", <p key="a">You are the only holder of the keys to your vault. If you lose both your master password and your recovery key, your data cannot be recovered by anyone, including us.</p>],
+      ["Emergency access", <p key="a">Whoever holds your emergency sheet can ask to open your vault. You are responsible for whom you give it to, for keeping your email address working, and for stopping a request you do not want. Opening a vault this way does not transfer ownership of anything in it.</p>],
       ["Your account", <p key="a">You sign in with an email and password or through Google, Microsoft, X or LinkedIn. We use this only to identify you. Keep your sign-in details to yourself.</p>],
       ["Finance", <p key="a">Statements are read on your device and can be read incorrectly. Check the totals against your bank. Nothing in Kryptes is financial advice.</p>],
       ["Storage", <p key="a">Your encrypted data is stored on infrastructure we use, and stays encrypted with keys only you hold. Keep your own backup of anything you cannot afford to lose.</p>],

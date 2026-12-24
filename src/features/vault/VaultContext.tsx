@@ -2,6 +2,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { type Bytes, importKey, type KeyRecord, newRecoveryKey, random, unwrapWithPassword, unwrapWithRecovery, wrapWithPassword, wrapWithRecovery } from "./lib/crypto";
+import { api } from "./lib/api";
+import { type Emergency, type Scope, sheetRequest } from "./lib/emergency";
 import { deleteRow, fetchRows, insertItems, type Item, type Kind, logAction, ofKind, openRows, type PrefsData, type Row, updateItem } from "./lib/items";
 import { lockedByOldPassword, moveOldCodes, moveOldItems, opensAnyOldItem } from "./lib/legacy";
 import { addPasskey, unlockWithPasskey } from "./lib/passkey";
@@ -27,6 +29,9 @@ function useVaultState(userId: string) {
   const [ready, setReady] = useState(false);
   const [hasOldPasswordItems, setHasOld] = useState(false);
   const [autoLock, setAutoLockState] = useState(() => Number(localStorage.getItem(LOCK_SLOT) ?? 15));
+  /** undefined until it is known, null when there is no sheet */
+  const [emergency, setEmergency] = useState<Emergency | null>();
+  const [emergencyError, setEmergencyError] = useState("");
   const record = useRef<KeyRecord | null>(null);
   const key = useRef<CryptoKey | null>(null);
   /** Rows already opened, by id. A row is opened again only when its IV has changed. */
@@ -110,6 +115,25 @@ function useVaultState(userId: string) {
     };
   }, [status, userId, reload]);
 
+  const loadEmergency = useCallback(async () => {
+    const { data, error } = await supabase.from("emergency_access").select("scope, wait_days, created_at, requested_at, opened_at, stopped_at").eq("user_id", userId).maybeSingle();
+    if (error) return setEmergencyError(error.code === "PGRST205" || error.code === "42P01" ? "The database is missing the emergency_access table. Run migration 009 in Supabase." : `Emergency access could not be checked: ${error.message}`);
+    setEmergencyError("");
+    setEmergency(data as Emergency | null);
+  }, [userId]);
+  // Checked on unlocking, on coming back to the tab, and now and then, so a request is not missed
+  useEffect(() => {
+    if (status !== "open") return;
+    const look = () => void loadEmergency();
+    look();
+    const timer = setInterval(look, 5 * 60_000);
+    window.addEventListener("focus", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", look);
+    };
+  }, [status, loadEmergency]);
+
   useEffect(() => {
     if (status !== "open" || !autoLock) return;
     let last = Date.now();
@@ -181,6 +205,22 @@ function useVaultState(userId: string) {
     async confirmPassword(password: string) {
       await rawKey(password);
     },
+    /** Returns the key to print. It is not kept anywhere. */
+    async makeSheet(password: string, scope: Scope, waitDays: number) {
+      const sheet = newRecoveryKey();
+      await api("/api/emergency", { method: "POST", body: JSON.stringify(await sheetRequest(userId, await rawKey(password), sheet, scope, waitDays)) });
+      void logAction(userId, "emergency_setup");
+      await loadEmergency();
+      return sheet;
+    },
+    /** Goes straight to the database, so it works even when the server is down. */
+    async stopSheet(cancel: boolean) {
+      const table = supabase.from("emergency_access");
+      const { data, error } = await (cancel ? table.delete() : table.update({ requested_at: null, opened_at: null, stopped_at: new Date().toISOString() })).eq("user_id", userId).select("user_id");
+      if (error || !data?.length) throw new Error("This could not be stopped. Check your connection and try again.");
+      void logAction(userId, "emergency_stop");
+      await loadEmergency();
+    },
     async openOldItems(password: string) {
       const moved = await moveOldItems(key.current!, userId, stuck, password);
       await reload();
@@ -224,7 +264,7 @@ function useVaultState(userId: string) {
     return saved ? actions.update(saved, next) : actions.add("prefs", next).then(() => {});
   };
 
-  return { userId, status, error, items, stuck, ready, hasOldPasswordItems, autoLock, prefs, setPrefs, lockedByOldPassword, ...actions };
+  return { userId, status, error, items, stuck, ready, hasOldPasswordItems, autoLock, prefs, setPrefs, lockedByOldPassword, emergency, emergencyError, ...actions };
 }
 
 type Vault = ReturnType<typeof useVaultState>;

@@ -27,6 +27,7 @@ function Closing() {
             <Link to="/privacy" className="underline-offset-4 hover:underline">Privacy</Link>
             <Link to="/terms" className="underline-offset-4 hover:underline">Terms</Link>
             <a href={REPO} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">GitHub</a>
+            <Link to="/emergency" className="underline-offset-4 hover:underline">Use an emergency sheet</Link>
             <Link to="/auth" className="underline-offset-4 hover:underline">Sign in</Link>
           </nav>
         </footer>

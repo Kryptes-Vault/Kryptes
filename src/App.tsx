@@ -1,4 +1,4 @@
-/** Routes: `/`, `/auth`, `/dashboard/:view`, `/share/:id`, and the legal pages. */
+/** Routes: `/`, `/auth`, `/dashboard/:view`, `/share/:id`, `/emergency`, and the legal pages. */
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -12,6 +12,7 @@ const AuthPage = lazy(() => import("@/features/auth/AuthPage"));
 const AuthCallback = lazy(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.AuthCallback })));
 const ResetPassword = lazy(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.ResetPassword })));
 const ShareReceive = lazy(() => import("./pages/ShareReceive"));
+const EmergencyOpen = lazy(() => import("./pages/EmergencyOpen"));
 const Privacy = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Privacy })));
 const Terms = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Terms })));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -34,6 +35,7 @@ const App = () => (
           <Route path="/auth/reset" element={<ResetPassword />} />
           <Route path="/dashboard/:view?" element={<ProtectedRoute><VaultApp /></ProtectedRoute>} />
           <Route path="/share/:secretId" element={<ShareReceive />} />
+          <Route path="/emergency" element={<EmergencyOpen />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           {/* Addresses from earlier versions */}

@@ -1,6 +1,6 @@
 /**
  * The Kryptes server. Vault items go straight from the browser to Supabase, so this only does what a browser cannot:
- * sign file uploads and downloads, open items an older version encrypted with the server's key, delete accounts, and send
+ * sign file uploads and downloads, keep the waiting period of an emergency sheet, open items an older version encrypted with the server's key, delete accounts, and send
  * sign-in emails. It keeps no sessions and stores nothing itself.
  */
 import "dotenv/config";
@@ -8,9 +8,11 @@ import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { deleteAccount } from "./account";
 import { requireUser } from "./auth";
+import { askToOpen, createSheet, sheetContents, sheetFile, sheetStatus } from "./emergency";
 import { sendEmailHook } from "./emailHook";
 import { legacyItems } from "./legacy";
 import { limit } from "./limit";
+import { mailReady } from "./mail";
 import * as storage from "./storage";
 
 export const app = express();
@@ -21,13 +23,21 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get(["/ping", "/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured() }));
+app.get(["/ping", "/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured(), email: mailReady() }));
 
 // Signature checks need the exact bytes, so this comes before the JSON parser
 app.post("/api/auth/send-email-hook", express.raw({ type: () => true, limit: "100kb" }), sendEmailHook);
 
 const origins = [process.env.FRONTEND_URL ?? "https://kryptes.vercel.app", "http://localhost:5173", "http://localhost:4173"].map((o) => o.replace(/\/$/, ""));
 app.use(cors({ origin: origins, allowedHeaders: ["Content-Type", "Authorization"], maxAge: 600 }));
+
+/** No account here: the sheet's key is the proof. It has 160 random bits, so guessing is hopeless and the limit is only against misuse. */
+const bySheet = limit(200, (req) => String(req.body?.token ?? "").slice(0, 64));
+app.use("/api/emergency", express.json({ limit: "10kb" }));
+app.post("/api/emergency/status", bySheet, sheetStatus);
+app.post("/api/emergency/request", bySheet, askToOpen);
+app.post("/api/emergency/contents", bySheet, sheetContents);
+app.post("/api/emergency/file", bySheet, sheetFile);
 
 app.use("/api", requireUser, express.json({ limit: "10kb" }));
 
@@ -60,6 +70,7 @@ app.delete("/api/vault/documents", files, async (req, res) => {
 });
 
 app.get("/api/vault/legacy", limit(60), legacyItems);
+app.post("/api/emergency", limit(20), createSheet);
 app.delete("/api/account", limit(10), deleteAccount);
 app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found." }));
 
@@ -74,6 +85,7 @@ const server = app.listen(Number(process.env.PORT ?? 4000), process.env.BIND_HOS
   console.log(`Kryptes server is up on port ${process.env.PORT ?? 4000}`);
   for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) if (!process.env[name]) console.error(`${name} is not set. Nobody can sign in to this server.`);
   if (!storage.configured()) console.warn("R2_* is not set. Documents are unavailable.");
+  if (!mailReady()) console.warn("No email settings. Sign-in emails and emergency sheets are unavailable.");
 });
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.on(signal, () => {

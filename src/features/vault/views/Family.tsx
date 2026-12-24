@@ -7,6 +7,7 @@ import {
 } from "../lib/family";
 import { type Item, logAction, type RecordData, type RecordType } from "../lib/items";
 import { save } from "../lib/transfer";
+import { EmergencyPanel } from "../Emergency";
 import { ShareModal } from "../Share";
 import { Area, Button, Confirm, Empty, Field, Form, Head, IconButton, Line, Modal, Pick, useJob } from "../ui";
 import { useItems, useVault } from "../VaultContext";
@@ -204,6 +205,7 @@ export default function Family() {
             </ul>
           </section>
         ))}
+        <EmergencyPanel />
       </div>
 
       {doing?.act === "add" && <RecordForm start={doing.start} onClose={close} />}

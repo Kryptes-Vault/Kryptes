@@ -5,6 +5,7 @@ import { type HookPayload, messagesFor } from "../../../../backend/authEmails";
 import { network, validCard } from "../views/Banking";
 import { webLink } from "../views/Passwords";
 import * as c from "./crypto";
+import { sheetRequest } from "./emergency";
 import { readCsv, writeCsv } from "./csv";
 import type { Item } from "./items";
 import * as s from "./statements";
@@ -191,5 +192,26 @@ describe("sign-in emails", () => {
   });
   it("uses the same text on the server and in the edge function", () => {
     expect(readFileSync("supabase/functions/send-email-hook/authEmails.ts", "utf8")).toBe(readFileSync("backend/authEmails.ts", "utf8"));
+  });
+});
+
+describe("emergency sheet", () => {
+  it("opens the vault key with the sheet alone, for the right owner alone, and tells the server nothing useful", async () => {
+    const raw = c.random(32);
+    const key = c.newRecoveryKey();
+    const req = await sheetRequest("owner", raw, key, "family", 7);
+    const box = { ciphertext: req.wrappedKey, iv: req.wrappedIv };
+    const spoken = key.toLowerCase().replace(/-/g, " ").replace(/0/g, "o").replace(/1/g, "l");
+    expect(await c.unwrapWithSheet("owner", box, spoken)).toEqual(raw);
+    expect(await c.unwrapWithSheet("other", box, key)).toBeNull();
+    expect(await c.unwrapWithSheet("owner", box, c.newRecoveryKey())).toBeNull();
+    const token = await c.emergencyToken(spoken);
+    expect(token).toBe(await c.emergencyToken(key));
+    expect(req.tokenHash).toBe(await c.sha256(token));
+    expect(JSON.stringify(req)).not.toContain(token);
+    // Knowing the token is not enough to unlock
+    expect(await c.openBytes(await c.importKey(Uint8Array.from(token.match(/../g)!, (h) => parseInt(h, 16))), box, "owner:vault-key:emergency").catch(() => null)).toBeNull();
+    // A sheet is not a recovery key, even for the same letters
+    expect((await c.wrapWithRecovery("owner", raw, key)).recovery_key).not.toBe(req.wrappedKey);
   });
 });

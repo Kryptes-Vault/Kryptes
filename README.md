@@ -19,6 +19,7 @@ Everything in the vault is encrypted in your browser before it is saved. The dat
 | **Cards and banks** | Card number check, masked details, one-time share links |
 | **Finance** | Reads PDF (also password-protected) and CSV bank statements on the device. Totals, categories that learn, monthly comparison |
 | **Family file** | Finds policies, loans, savings and lockers in saved statements. Keeps their papers, nominees and due dates, with reminders and a calendar file |
+| **Emergency access** | A printed sheet lets the family open the chosen part of the vault, read only, after a wait of 3 to 30 days. The owner is emailed and can stop it |
 | **2FA codes** | Real TOTP codes from a QR picture, camera, setup key or a Google Authenticator export |
 | **Activity** | What was added, shown, copied, shared or deleted, from any device |
 | **Settings** | Master password, recovery key, auto-lock, passkey unlock, two-step sign-in, CSV import, encrypted backup, plain export, delete vault or account |
@@ -30,6 +31,7 @@ Everything in the vault is encrypted in your browser before it is saved. The dat
 3. Each item is encrypted with AES-256-GCM. Its owner, id and kind are bound to the ciphertext, so rows cannot be swapped.
 4. Each document has its own random key, kept inside its encrypted item. The encrypted file goes straight from the browser to Cloudflare R2 through a short-lived signed link.
 5. A one-time link carries its key after the `#`, which browsers do not send to servers. Opening it deletes the stored copy.
+6. An emergency sheet carries its own random key, printed on the device. The database holds the vault key locked by it, and the server hands that over only after the wait. The sheet alone opens nothing during the wait, and the server alone can never open anything. What the wait and the choice of contents rely on is the server: someone with both the sheet and control of the server could skip them.
 
 Kryptes can still see your email address, how many items you have, their kinds, file sizes and times.
 
@@ -40,7 +42,7 @@ flowchart LR
   UI[React app, all encryption] -->|ciphertext, row level security| DB[(Supabase: sign-in and Postgres)]
   UI -->|encrypted files| R2[(Cloudflare R2)]
   UI -->|access token| API[Express server]
-  API -->|signs file links, deletes accounts| R2
+  API -->|signs file links| R2
   API --> DB
   DB -->|sign-in emails hook| API
 ```
@@ -50,7 +52,7 @@ flowchart LR
 | `src/features/landing` | Landing page |
 | `src/features/auth` | Sign-in, sign-up, password reset |
 | `src/features/vault` | The vault. `lib/` holds encryption, 2FA, statements, import and export, with tests beside it |
-| `backend/` | The server: `storage.ts`, `account.ts`, `legacy.ts` (moves data saved by older versions), `emailHook.ts` |
+| `backend/` | The server: `storage.ts`, `account.ts`, `legacy.ts` (moves data saved by older versions), `emergency.ts`, `mail.ts`, `emailHook.ts` |
 | `supabase/migrations/` | Database tables and access rules, run in order |
 | `docs/SETUP.md` | How to deploy it |
 

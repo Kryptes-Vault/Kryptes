@@ -88,3 +88,10 @@
 .kl .btn-danger { background: hsl(0 72% 42%); border-color: hsl(0 72% 42%); color: #fff; }
 .kl .btn-danger:hover:not(:disabled) { background: hsl(0 72% 36%); }
 .kl textarea.field { line-height: 1.5; }
+
+/* The emergency sheet is on screen only in the printer's copy, which holds nothing else */
+.kl-paper { display: none; }
+@media print {
+  body:has(> .kl-paper) > :not(.kl-paper) { display: none !important; }
+  .kl-paper { display: block; padding: 12mm; background: #fff; color: #000; font-size: 12pt; line-height: 1.5; }
+}

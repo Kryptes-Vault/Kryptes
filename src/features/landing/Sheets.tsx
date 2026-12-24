@@ -14,6 +14,7 @@ const AREAS = [
   { area: "Cards and banks", keep: "Debit and credit cards, bank accounts", does: "Look one up, hidden until you ask" },
   { area: "Finance", keep: "Bank statements", does: "See what came in and where it went" },
   { area: "Family file", keep: "Policies, loans, savings and property", does: "Find them in statements, and see who the nominee is" },
+  { area: "Emergency access", keep: "A printed sheet for your family", does: "Opens after a wait of 3 to 30 days that you can stop" },
   { area: "2FA codes", keep: "Google, Microsoft, Authy and Apple codes", does: "Read the current code beside its login" },
   { area: "Sharing", keep: "One secret at a time", does: "Send a link that works once" },
 ];
@@ -366,6 +367,13 @@ const NOTES = [
   { paper: "Key in the study", nominee: true },
 ];
 
+const EMERGENCY = [
+  ["You print a sheet", "It holds a key that we never see. Keep it with your will or give it to someone you trust."],
+  ["Your family types the key", "They need no account. You get an email the moment they ask."],
+  ["The wait runs", "You chose 3 to 30 days. If you are fine, stop it with one button."],
+  ["The file opens", "They can see and download what you picked for them. They cannot change anything."],
+];
+
 export function FamilySheet() {
   const [open, setOpen] = useState(false);
   const found = FOUND.filter(Boolean);
@@ -417,6 +425,18 @@ export function FamilySheet() {
           </div>
           {open && <p className="border-t px-4 py-3 text-sm text-muted-foreground">Kryptes suggests the names. You add where the papers are and who the nominee is.</p>}
         </Panel>
+      </div>
+      <div data-sheet="white" className="mt-6 border">
+        <h3 className="caps border-b px-4 py-3 text-muted-foreground">3. If something happens to you</h3>
+        <ol className="grid sm:grid-cols-2 lg:grid-cols-4">
+          {EMERGENCY.map(([title, text], i) => (
+            <li key={title} className="border-b p-4 last:border-b-0 sm:[&:nth-child(n+3)]:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
+              <span className="mono tint text-sm font-semibold">{i + 1}</span>
+              <h4 className="mt-1 font-semibold">{title}</h4>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </Sheet>
   );
@@ -546,12 +566,15 @@ const LOCKS = [
   { what: "One-time links", where: "On your device", us: "No" },
   { what: "Cards and bank accounts", where: "On your device", us: "No" },
   { what: "Bank statements and family file", where: "On your device", us: "No" },
+  { what: "Emergency sheet", where: "On paper, with you", us: "No" },
   { what: "2FA codes", where: "On your device", us: "No" },
   { what: "Your email, item counts, file sizes and times", where: "Not locked", us: "Yes" },
 ];
 
 const FAQ = [
   ["What if I forget my master password?", "Use your recovery key, which you get once when you set up the vault. We never receive either one, so if you lose both, nobody can open the vault."],
+  ["What if something happens to me?", "Print an emergency sheet for your family. When someone uses it, we email you and wait the days you chose. If you do not stop it, they can see what you picked for them."],
+  ["What can the sheet do on its own?", "Nothing until the wait is over. And without the sheet, we cannot open your vault either: its key is only on the paper."],
   ["Can I leave?", "Yes. Export your passwords as a file other password managers can read, or download an encrypted backup of your items."],
   ["What locks the data?", "AES-256-GCM, with a random key made on your device. That key is itself locked with your master password, through 600,000 rounds of PBKDF2."],
   ["Can I check this myself?", "Yes. The source code is public on GitHub, including every place your data is stored or sent."],

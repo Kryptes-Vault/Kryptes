@@ -129,7 +129,7 @@ export async function deleteRow(id: string) {
 }
 
 /** Activity entries hold the kind of item only. Names stay encrypted with the item. */
-export type LogAction = "create" | "edit" | "delete" | "reveal" | "copy" | "share" | "download" | "import" | "export" | "unlock" | "password_change";
+export type LogAction = "create" | "edit" | "delete" | "reveal" | "copy" | "share" | "download" | "import" | "export" | "unlock" | "password_change" | "emergency_setup" | "emergency_stop" | "emergency_request" | "emergency_open";
 export async function logAction(userId: string, action: LogAction, kind?: Kind, itemId?: string) {
   const { error } = await supabase
     .from("vault_audit_log")

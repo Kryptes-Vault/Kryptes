@@ -114,6 +114,22 @@ export async function unwrapWithRecovery(rec: KeyRecord, recovery: string): Prom
   return openBytes(await strongKey(secret, "recovery"), box, wrapContext(rec.user_id, "recovery")).catch(() => null);
 }
 
+/* ---------- emergency sheet: the same kind of key as the recovery key, printed for the family ---------- */
+
+const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+export const sha256 = async (text: string) => hex(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
+
+export async function wrapWithSheet(userId: string, raw: Bytes, key: string) {
+  return seal(await strongKey(readRecoveryKey(key)!, "emergency"), raw, wrapContext(userId, "emergency"));
+}
+export const unwrapWithSheet = async (userId: string, box: Sealed, key: string) =>
+  openBytes(await strongKey(readRecoveryKey(key)!, "emergency"), box, wrapContext(userId, "emergency")).catch(() => null);
+/** What the server is told instead of the key. It finds the sheet's row, and the key cannot be worked out from it. */
+export async function emergencyToken(key: string) {
+  const raw = await crypto.subtle.importKey("raw", readRecoveryKey(key)!, "HKDF", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: utf8.encode("kryptes emergency token") }, raw, 256));
+}
+
 /* ---------- files: [12-byte IV | ciphertext], one random key per file ---------- */
 
 export async function sealFile(data: ArrayBuffer): Promise<{ blob: Blob; key: string }> {

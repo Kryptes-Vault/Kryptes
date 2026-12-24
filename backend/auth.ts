@@ -14,5 +14,6 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   if (data.user.factors?.some((f) => f.status === "verified") && level(token) !== "aal2")
     return void res.status(403).json({ error: "Finish two-step sign-in first." });
   res.locals.userId = data.user.id;
+  res.locals.email = data.user.email;
   next();
 }

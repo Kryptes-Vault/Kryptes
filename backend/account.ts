@@ -4,6 +4,8 @@ import { admin } from "./supabaseAdmin";
 
 const TABLES: [table: string, column: string][] = [
   ["vault_items", "user_id"], ["vault_audit_log", "user_id"], ["shared_secrets", "created_by"], ["user_otp_secrets", "user_id"], ["support_grants", "user_id"],
+  // Before the keys: a sheet must not outlive the vault it opens
+  ["emergency_access", "user_id"],
   // Last, so a failure before this point leaves a vault that still opens
   ["vault_keys", "user_id"],
 ];
