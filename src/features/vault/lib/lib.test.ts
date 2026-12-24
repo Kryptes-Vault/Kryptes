@@ -203,6 +203,9 @@ describe("sign-in emails", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&#60;img src=x&#62;");
   });
+  it("hides nothing, because Gmail treats hidden text as spam", () => {
+    expect(newAccount("o@x.com", { email: "a@x.com", how: "Google", when: "now", total: 1 }).html).not.toMatch(/display:none|max-height:0/);
+  });
   it("uses the same text on the server and in the edge function", () => {
     expect(readFileSync("supabase/functions/mailer/authEmails.ts", "utf8")).toBe(readFileSync("backend/authEmails.ts", "utf8"));
   });

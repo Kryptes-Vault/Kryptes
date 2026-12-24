@@ -41,7 +41,6 @@ export function sheet(to: string, subject: string, s: Sheet): Message {
     text: [s.title, ...s.lines, ...(s.code ? [`Code: ${s.code}`] : []), ...(s.facts ?? []).map(([k, v]) => `${k}: ${v}`), ...(s.link ? [`${s.link[0]}: ${s.link[1]}`] : []), end, NEVER].filter(Boolean).join("\n\n"),
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${escape(subject)}</title></head>
 <body style="margin:0;padding:0;background:#fff4eb">
-<div style="display:none;max-height:0;overflow:hidden">${escape(s.lines[0] ?? s.title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff4eb"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #c84a04">
 <tr><td bgcolor="#c84a04" style="background:#c84a04;padding:16px 28px">

@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/martian-mono/wdth.css";
 import "@/features/landing/landing.css";
-import { SignUp } from "@/features/landing/SignUp";
+import { ConfirmEmail, SignUp } from "@/features/landing/SignUp";
 import { SecondStepGate } from "@/features/vault/Gate";
 import { Button, Field, Form, Problem, SecretField, useJob } from "@/features/vault/ui";
 import { getOAuthRedirectUrl, getProviderOptions } from "@/lib/oauthRedirect";
@@ -32,7 +32,6 @@ function SignIn({ email, setEmail }: EmailProps) {
   const job = useJob();
   const [password, setPassword] = useState("");
   const [unconfirmed, setUnconfirmed] = useState(false);
-  const [resent, setResent] = useState(false);
 
   const provider = (id: (typeof PROVIDERS)[number][0]) =>
     void job.run(async () => {
@@ -40,6 +39,7 @@ function SignIn({ email, setEmail }: EmailProps) {
       if (error) throw error;
     });
 
+  if (unconfirmed) return <ConfirmEmail email={email} />;
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-bold [font-stretch:108%]">Sign in</h1>
@@ -54,9 +54,12 @@ function SignIn({ email, setEmail }: EmailProps) {
         onSubmit={() =>
           void job.run(async () => {
             const { error } = await supabase.auth.signInWithPassword({ email, password });
-            setUnconfirmed(error?.code === "email_not_confirmed");
             if (error?.code === "invalid_credentials") throw new Error("That email and password do not match an account.");
-            if (error?.code === "email_not_confirmed") throw new Error("Confirm your email first. Open the link we sent you.");
+            if (error?.code === "email_not_confirmed") {
+              // The first code may have expired. Asking twice within a minute is refused, and then the first one still works.
+              await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: getOAuthRedirectUrl() } });
+              return setUnconfirmed(true);
+            }
             if (error) throw error;
           })
         }
@@ -64,20 +67,6 @@ function SignIn({ email, setEmail }: EmailProps) {
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <SecretField label="Password" mono={false} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Form>
-      {unconfirmed && (
-        <Button
-          tone="line" disabled={resent}
-          onClick={() =>
-            void job.run(async () => {
-              const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: getOAuthRedirectUrl() } });
-              if (error) throw error;
-              setResent(true);
-            })
-          }
-        >
-          {resent ? "Sent. Check your email." : "Send the email again"}
-        </Button>
-      )}
       <p className="flex flex-wrap justify-between gap-2 text-sm">
         <Link to="/auth?mode=forgot" className="underline underline-offset-4">Forgot password?</Link>
         <Link to="/auth?mode=signup" className="font-semibold underline underline-offset-4">Create an account</Link>
@@ -96,7 +85,7 @@ function Forgot({ email, setEmail }: EmailProps) {
       <div>
         <h1 className="text-xl font-bold [font-stretch:108%]">{sent ? "Check your email" : "Choose a new sign-in password"}</h1>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          {sent ? `If ${email} has an account, a message is on its way. Open its link in this browser, or type its code here.` : "This changes the password for your account. It does not change or reset your master password."}
+          {sent ? `If ${email} has an account, a code is on its way. If you do not see it, look in your spam folder.` : "This changes the password for your account. It does not change or reset your master password."}
         </p>
       </div>
       {sent ? (

@@ -5,18 +5,9 @@ import { toast } from "sonner";
 import { getOAuthRedirectUrl, getProviderOptions } from "@/lib/oauthRedirect";
 import { isSupabaseConfigured, supabase, supabaseConfigNotice } from "@/lib/supabase";
 
-/** The working sign-up form, on the cover sheet and on the /auth page. */
-export function SignUp() {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [agree, setAgree] = useState(false);
-  const [show, setShow] = useState(false);
+function useRun() {
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState("");
   const [error, setError] = useState("");
-
   const run = async (work: () => Promise<void>) => {
     if (!isSupabaseConfigured) return void toast.error(supabaseConfigNotice);
     setBusy(true);
@@ -29,6 +20,63 @@ export function SignUp() {
       setBusy(false);
     }
   };
+  const problem = error && (
+    <p role="alert" className="border border-current bg-background/50 px-3 py-2 text-sm font-medium">{error}</p>
+  );
+  return { busy, setError, run, problem };
+}
+
+/** Where a new account's email is confirmed, right after signing up or on a later visit. */
+export function ConfirmEmail({ email }: { email: string }) {
+  const navigate = useNavigate();
+  const { busy, run, problem } = useRun();
+  const [code, setCode] = useState("");
+  const [again, setAgain] = useState(false);
+
+  const verify = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
+      if (error) throw new Error("That code is wrong or has expired. Check it, or send a new one.");
+      if (!data.session) throw new Error("That code did not sign you in. Try signing in instead.");
+      navigate("/dashboard");
+    });
+  };
+  const resend = () =>
+    run(async () => {
+      const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: getOAuthRedirectUrl() } });
+      if (error) throw error;
+      setAgain(true);
+    });
+
+  return (
+    <form onSubmit={verify} className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-xl font-bold [font-stretch:108%]">Check your email</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          We sent a code to {email}. If you do not see it, <strong className="font-semibold text-foreground">look in your spam folder</strong>.
+        </p>
+      </div>
+      <label className="grid gap-1.5 text-sm font-medium" htmlFor="kl-code">
+        Code
+        <input id="kl-code" className="field mono" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+      </label>
+      {problem}
+      <button className="btn" disabled={busy || code.length < 6}>{busy ? "Checking…" : "Open my vault"}</button>
+      <button type="button" className="btn btn-line" disabled={busy || again} onClick={resend}>{again ? "New code sent" : "Send a new code"}</button>
+    </form>
+  );
+}
+
+/** The working sign-up form, on the cover sheet and on the /auth page. */
+export function SignUp() {
+  const navigate = useNavigate();
+  const { busy, setError, run, problem } = useRun();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [agree, setAgree] = useState(false);
+  const [show, setShow] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const google = () =>
     run(async () => {
@@ -52,35 +100,7 @@ export function SignUp() {
     });
   };
 
-  const verify = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
-      if (error) throw error;
-      if (!data.session) throw new Error("That code did not sign you in. Try signing in instead.");
-      navigate("/dashboard");
-    });
-  };
-
-  const problem = error && (
-    <p role="alert" className="border border-current bg-background/50 px-3 py-2 text-sm font-medium">{error}</p>
-  );
-
-  if (sent)
-    return (
-      <form onSubmit={verify} className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-bold [font-stretch:108%]">Check your email</h2>
-          <p className="mt-1 text-sm text-muted-foreground">We sent a message to {email}. Open its link, or type its code here.</p>
-        </div>
-        <label className="grid gap-1.5 text-sm font-medium" htmlFor="kl-code">
-          Code
-          <input id="kl-code" className="field mono" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-        </label>
-        {problem}
-        <button className="btn" disabled={busy || code.length < 6}>{busy ? "Checking…" : "Open my vault"}</button>
-      </form>
-    );
+  if (sent) return <ConfirmEmail email={email} />;
 
   return (
     <div className="flex flex-col gap-4">
