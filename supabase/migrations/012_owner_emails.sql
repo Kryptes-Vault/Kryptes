@@ -94,7 +94,7 @@ grant execute on function public.mail_owner(), public.claim_mail_job(uuid), publ
 
 do $$
 begin
-  if exists (select 1 from pg_available_extensions where name = 'pg_net') then create extension if not exists pg_net; end if;
+  if exists (select 1 from pg_available_extensions where name = 'pg_net') then create extension if not exists pg_net with schema extensions; end if;
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     create extension if not exists pg_cron;
     perform cron.schedule('kryptes-mail-check', '17 */6 * * *', 'select public.mail_check()');

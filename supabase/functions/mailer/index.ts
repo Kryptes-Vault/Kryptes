@@ -98,7 +98,7 @@ async function runJob(id: string) {
   try {
     if (job.kind === "message") await send(job.message!);
     if (job.kind === "check") {
-      const works = () => gmail().verify();
+      const works = async () => void (await gmail().verify());
       await works().catch(works).catch(warnOwner);
     }
     if (job.kind === "new_account") {
