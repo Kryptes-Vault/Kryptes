@@ -65,7 +65,7 @@ export async function fetchRows(userId: string): Promise<Row[]> {
       .eq("user_id", userId)
       .order("id")
       .range(from, from + 999);
-    if (error) throw new Error(`Could not load your vault: ${error.message}`);
+    if (error) throw failed("Could not load your vault", error);
     rows.push(...(data as Row[]));
     if (data.length < 1000) return rows;
   }
@@ -100,6 +100,12 @@ async function encoded<K extends Kind>(key: CryptoKey, userId: string, id: strin
   };
 }
 
+/** Database errors have a code. Without one, the request never got an answer. */
+const failed = (what: string, e: { code?: string; message: string }) =>
+  new Error(e.code ? `${what}: ${e.message}` : `${what}. Kryptes did not answer. Check your connection and try again.`);
+/** The connection broke at a point where nobody can tell whether the item was saved. */
+export class Unsure extends Error {}
+
 export async function insertItems<K extends Kind>(key: CryptoKey, userId: string, kind: K, list: Kinds[K][]): Promise<string[]> {
   const rows = await Promise.all(
     list.map(async (data) => {
@@ -108,7 +114,12 @@ export async function insertItems<K extends Kind>(key: CryptoKey, userId: string
     }),
   );
   const { error } = await supabase.from("vault_items").insert(rows);
-  if (error) throw new Error(`Could not save: ${error.message}`);
+  if (error && !error.code) {
+    // The answer was lost, not necessarily the item. Looking first avoids saving it twice.
+    const { data, error: again } = await supabase.from("vault_items").select("id").eq("id", rows[0].id);
+    if (again) throw new Unsure(failed("Could not save", again).message);
+    if (!data.length) throw failed("Could not save", error);
+  } else if (error) throw failed("Could not save", error);
   return rows.map((r) => r.id);
 }
 
@@ -119,13 +130,13 @@ export async function updateItem<K extends Kind>(key: CryptoKey, userId: string,
     .eq("id", id)
     .eq("user_id", userId)
     .select("id");
-  if (error) throw new Error(`Could not save: ${error.message}`);
+  if (error) throw failed("Could not save", error);
   if (!changed?.length) throw new Error("Could not save: this item no longer exists.");
 }
 
 export async function deleteRow(id: string) {
   const { error } = await supabase.from("vault_items").delete().eq("id", id);
-  if (error) throw new Error(`Could not delete: ${error.message}`);
+  if (error) throw failed("Could not delete", error);
 }
 
 /** Activity entries hold the kind of item only. Names stay encrypted with the item. */

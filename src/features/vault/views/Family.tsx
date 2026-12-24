@@ -27,7 +27,7 @@ function RecordForm({ item, start, onClose }: { item?: Rec; start?: RecordData; 
   const set = (k: keyof RecordData) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const type = TYPES[d.type];
   return (
-    <Modal title={item ? `Edit ${item.data.name}` : "Add to the family file"} note="Only the name is needed. Fill in the rest when you have the papers." onClose={onClose}>
+    <Modal title={item ? `Edit ${item.data.name}` : "Add to the family file"} note="Only the name is needed. Fill in the rest when you have the papers." onClose={onClose} guard>
       <Form
         submit="Save" busy={job.busy} error={job.error} onCancel={onClose}
         onSubmit={async () => {
@@ -35,7 +35,7 @@ function RecordForm({ item, start, onClose }: { item?: Rec; start?: RecordData; 
           const ok = await job.run(async () => {
             if (!data.name) throw new Error("Give it a name.");
             await (item ? vault.update(item, data) : vault.add("record", data));
-          });
+          }, "Saved.");
           if (ok) onClose();
         }}
       >

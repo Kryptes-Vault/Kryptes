@@ -28,11 +28,11 @@ export function CardForm({ item, onClose }: { item?: Item<"card">; onClose: () =
       const m = /^(\d\d)\/(\d\d)$/.exec(d.expiry);
       if (!m || +m[1] < 1 || +m[1] > 12) throw new Error("Type the expiry as MM/YY, such as 08/29.");
       await (item ? vault.update(item, d) : vault.add("card", d));
-    });
+    }, "Saved.");
     if (ok) onClose();
   };
   return (
-    <Modal title={item ? "Edit card" : "Add a card"} onClose={onClose}>
+    <Modal title={item ? "Edit card" : "Add a card"} onClose={onClose} guard>
       <Form submit="Save" busy={job.busy} error={job.error} onCancel={onClose} onSubmit={() => void save()}>
         <Field label="Bank or card name" required autoFocus list="kl-banks" placeholder="HDFC Bank" value={d.bank} onChange={(e) => setD({ ...d, bank: e.target.value })} />
         <Field label="Card number" required inputMode="numeric" className="[&_input]:mono" value={groups(d.number)} onChange={(e) => setD({ ...d, number: e.target.value.replace(/\D/g, "").slice(0, 19) })} hint={network(d.number) || undefined} />
@@ -76,11 +76,11 @@ export function BankForm({ item, onClose }: { item?: Item<"bank">; onClose: () =
       if (d.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(d.ifsc)) throw new Error("An IFSC code has 11 characters, such as HDFC0001234.");
       const bank = { ...d, nominee: d.nominee ?? "", nomineeName: d.nominee === "yes" ? d.nomineeName : "" };
       await (item ? vault.update(item, bank) : vault.add("bank", bank));
-    });
+    }, "Saved.");
     if (ok) onClose();
   };
   return (
-    <Modal title={item ? "Edit bank account" : "Add a bank account"} onClose={onClose}>
+    <Modal title={item ? "Edit bank account" : "Add a bank account"} onClose={onClose} guard>
       <Form submit="Save" busy={job.busy} error={job.error} onCancel={onClose} onSubmit={() => void save()}>
         <Field label="Bank" required autoFocus list="kl-banks" placeholder="State Bank of India" value={d.bank} onChange={set("bank")} />
         <Field label="Account holder" value={d.holder} onChange={set("holder")} />

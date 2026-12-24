@@ -111,7 +111,7 @@ function CodeForm({ item, onClose }: { item?: Item<"totp">; onClose: () => void 
   }
 
   return (
-    <Modal title={item ? "Edit code" : "Add a 2FA code"} onClose={onClose}>
+    <Modal title={item ? "Edit code" : "Add a 2FA code"} onClose={onClose} guard>
       <Form
         submit="Save" busy={job.busy} error={job.error} onCancel={onClose}
         onSubmit={async () => {
@@ -120,7 +120,7 @@ function CodeForm({ item, onClose }: { item?: Item<"totp">; onClose: () => void 
             if (!isSecret(secret)) throw new Error("That setup key is not valid. It has only the letters A to Z and the numbers 2 to 7.");
             const next = { ...d, secret };
             await (item ? vault.update(item, next) : vault.add("totp", next));
-          });
+          }, "Saved.");
           if (ok) onClose();
         }}
       >

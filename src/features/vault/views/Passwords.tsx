@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Pencil, Plus, Search, Share2, Trash2, Wand2 } from "lucide-react";
 import { generatePassword, type PasswordOptions } from "../lib/crypto";
 import { type Item, logAction, type NoteData, type PasswordData } from "../lib/items";
@@ -16,10 +16,18 @@ export const webLink = (url: string) => {
   }
 };
 
-function Generator({ onUse }: { onUse: (password: string) => void }) {
+/** `onMake` gets every new password at once, so pressing Save without "Use this" also works. */
+function Generator({ onUse, onMake }: { onUse: (password: string) => void; onMake?: (password: string) => void }) {
   const [o, setO] = useState<PasswordOptions>({ length: 20, upper: true, lower: true, digits: true, symbols: true });
   const [made, setMade] = useState(() => generatePassword(o));
-  const change = (next: PasswordOptions) => (setO(next), setMade(generatePassword(next)));
+  const change = (next: PasswordOptions) => {
+    const password = generatePassword(next);
+    setO(next);
+    setMade(password);
+    onMake?.(password);
+  };
+  const first = useRef(() => onMake?.(made));
+  useEffect(() => first.current(), []);
   return (
     <div className="grid gap-3 border line-strong bg-accent p-3">
       <output className="mono min-h-6 break-all text-[13px] leading-6">{made}</output>
@@ -49,14 +57,14 @@ function PasswordForm({ item, onClose }: { item?: Item<"password">; onClose: () 
   const vault = useVault();
   const job = useJob();
   const [d, setD] = useState(item?.data ?? BLANK);
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState<"fill" | "ask" | null>(null);
   const set = (k: keyof PasswordData) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   return (
-    <Modal title={item ? "Edit password" : "Add a password"} onClose={onClose}>
+    <Modal title={item ? "Edit password" : "Add a password"} onClose={onClose} guard>
       <Form
         submit="Save" busy={job.busy} error={job.error} onCancel={onClose}
         onSubmit={async () => {
-          if (await job.run(() => (item ? vault.update(item, d) : vault.add("password", d)))) onClose();
+          if (await job.run(() => (item ? vault.update(item, d) : vault.add("password", d)), "Saved.")) onClose();
         }}
       >
         <Field label="Name" required autoFocus placeholder="Gmail" value={d.title} onChange={set("title")} />
@@ -65,9 +73,9 @@ function PasswordForm({ item, onClose }: { item?: Item<"password">; onClose: () 
         <div className="grid gap-2">
           <SecretField label="Password" required autoComplete="new-password" value={d.password} onChange={set("password")} />
           {making ? (
-            <Generator onUse={(password) => (setD({ ...d, password }), setMaking(false))} />
+            <Generator onUse={(password) => (setD({ ...d, password }), setMaking(null))} onMake={making === "fill" ? (password) => setD((now) => ({ ...now, password })) : undefined} />
           ) : (
-            <button type="button" onClick={() => setMaking(true)} className="inline-flex items-center gap-1.5 justify-self-start text-sm font-medium tint underline-offset-4 hover:underline">
+            <button type="button" onClick={() => setMaking(d.password ? "ask" : "fill")} className="inline-flex items-center gap-1.5 justify-self-start text-sm font-medium tint underline-offset-4 hover:underline">
               <Wand2 className="h-4 w-4" /> Generate a strong one
             </button>
           )}
@@ -84,11 +92,11 @@ function NoteForm({ item, onClose }: { item?: Item<"secret">; onClose: () => voi
   const job = useJob();
   const [d, setD] = useState<NoteData>(item?.data ?? { title: "", body: "" });
   return (
-    <Modal title={item ? "Edit note" : "Add a secure note"} onClose={onClose}>
+    <Modal title={item ? "Edit note" : "Add a secure note"} onClose={onClose} guard>
       <Form
         submit="Save" busy={job.busy} error={job.error} onCancel={onClose}
         onSubmit={async () => {
-          if (await job.run(() => (item ? vault.update(item, d) : vault.add("secret", d)))) onClose();
+          if (await job.run(() => (item ? vault.update(item, d) : vault.add("secret", d)), "Saved.")) onClose();
         }}
       >
         <Field label="Name" required autoFocus placeholder="Home Wi-Fi" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} />

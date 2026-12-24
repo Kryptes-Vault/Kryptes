@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getObject, MAX_FILE, putObject, removeObject } from "../lib/api";
 import { openFile as decryptFile, sealFile } from "../lib/crypto";
-import { type DocumentData, type Item, logAction } from "../lib/items";
+import { type DocumentData, type Item, logAction, Unsure } from "../lib/items";
 import { pdfToImages } from "../lib/pdf";
 import { save } from "../lib/transfer";
 import { Button, Confirm, Empty, Field, Form, Head, IconButton, Modal, openFile, Pick, Problem, say, useJob } from "../ui";
@@ -155,6 +155,19 @@ export default function Documents() {
   const [drag, setDrag] = useState(false);
   const [uploading, setUploading] = useState<string[]>([]);
   const [doing, setDoing] = useState<{ act: "open" | "save" | "edit" | "delete"; doc: Doc } | { act: "folder" } | null>(null);
+  const [slow, setSlow] = useState(false);
+  const busy = uploading.length > 0;
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 6000);
+    const stay = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+      window.removeEventListener("beforeunload", stay);
+    };
+  }, [busy]);
   const target = useRef(folder);
   target.current = folder === ALL ? "General" : folder;
 
@@ -182,7 +195,7 @@ export default function Documents() {
           await vault.add("zk_document", { name: file.name, folder: into, mime: file.type, size: file.size, fileKey: key, objectKey });
         } catch (e) {
           // Without its record nobody can ever open the stored file, so do not leave it behind
-          await removeObject(objectKey).catch(() => {});
+          if (!(e instanceof Unsure)) await removeObject(objectKey).catch(() => {});
           throw e;
         }
         toast.success(`${file.name} added.`);
@@ -205,6 +218,8 @@ export default function Documents() {
   return (
     <div onDragOver={(e) => (e.preventDefault(), setDrag(true))} onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDrag(false)} onDrop={drop} className={cn(drag && "outline-dashed outline-2 outline-offset-8 outline-[hsl(var(--tint))]")}>
       <Head title="Documents" action={add}>Each file is encrypted on this device with its own key. Names and folders are encrypted too.</Head>
+
+      {slow && <p role="status" className="mb-5 border bg-accent px-3 py-2 text-sm">Still adding. This can take up to a minute while the server starts. Keep this page open.</p>}
 
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Folders">
         {[ALL, ...vault.prefs.folders].map((f) => (

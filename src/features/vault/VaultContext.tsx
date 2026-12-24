@@ -6,6 +6,7 @@ import { api, wakeServer } from "./lib/api";
 import { type Emergency, type Scope, sheetRequest } from "./lib/emergency";
 import { deleteRow, fetchRows, insertItems, type Item, type Kind, logAction, ofKind, openRows, type PrefsData, type Row, updateItem } from "./lib/items";
 import { lockedByOldPassword, moveOldCodes, moveOldItems, opensAnyOldItem } from "./lib/legacy";
+import { say } from "./ui";
 import { addPasskey, unlockWithPasskey } from "./lib/passkey";
 
 type Status = "loading" | "error" | "setup" | "locked" | "open";
@@ -128,10 +129,14 @@ function useVaultState(userId: string) {
     const look = () => void loadEmergency();
     look();
     const timer = setInterval(look, 5 * 60_000);
+    const back = () => document.visibilityState === "visible" && look();
     window.addEventListener("focus", look);
+    // Phones do not always send "focus" when someone comes back from another app
+    document.addEventListener("visibilitychange", back);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", back);
     };
   }, [status, loadEmergency]);
 
@@ -159,6 +164,13 @@ function useVaultState(userId: string) {
     if (!raw) throw new Error("That is not your master password.");
     return raw;
   };
+
+  const unlocked = () => {
+    if (!key.current) throw new Error("The vault locked before this was saved. Unlock it and try again.");
+    return key.current;
+  };
+  /** The change is already saved, so a failure here must not look like a failed save. */
+  const refresh = () => reload().then(() => setError(""), (e) => setError(`Your change was saved, but the list is out of date. ${say(e)}`));
 
   const actions = {
     check, lock, reload,
@@ -229,20 +241,20 @@ function useVaultState(userId: string) {
     },
 
     async add<K extends Kind>(kind: K, ...list: DataOf<K>[]) {
-      const ids = await insertItems(key.current!, userId, kind, list as never);
+      const ids = await insertItems(unlocked(), userId, kind, list as never);
       if (kind !== "prefs") void logAction(userId, list.length > 1 ? "import" : "create", kind, list.length > 1 ? undefined : ids[0]);
-      await reload();
+      await refresh();
       return ids;
     },
     async update<K extends Kind>(item: Item<K>, data: DataOf<K>) {
-      await updateItem(key.current!, userId, item.id, item.kind as K, data as never);
+      await updateItem(unlocked(), userId, item.id, item.kind as K, data as never);
       if (item.kind !== "prefs") void logAction(userId, "edit", item.kind, item.id);
-      await reload();
+      await refresh();
     },
     async remove(id: string, kind?: Kind) {
       await deleteRow(id);
       void logAction(userId, "delete", kind);
-      await reload();
+      await refresh();
     },
     setAutoLock(minutes: number) {
       localStorage.setItem(LOCK_SLOT, String(minutes));

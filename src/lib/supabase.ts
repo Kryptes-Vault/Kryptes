@@ -24,6 +24,8 @@ if (!isSupabaseConfigured) {
 }
 
 export const supabase = createClient(url, anonKey, {
+  // A stalled connection must end in a message, not in a button that spins for ever
+  global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) }) },
   auth: {
     flowType: "pkce",
     autoRefreshToken: true,

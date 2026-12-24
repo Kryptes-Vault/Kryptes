@@ -11,11 +11,12 @@ export const say = (e: unknown) => (e instanceof Error ? e.message : "Something 
 export function useJob() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (work: () => Promise<unknown>) => {
+  const run = async (work: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setError("");
     try {
       await work();
+      if (done) toast.success(done);
       return true;
     } catch (e) {
       setError(say(e));
@@ -112,9 +113,34 @@ export function Pick({ label, options, hideLabel, className, ...rest }: Componen
 export const Problem = ({ children }: { children: ReactNode }) =>
   children ? <p role="alert" className="border border-red-700 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{children}</p> : null;
 
-export function Modal({ title, note, onClose, children, wide }: { title: string; note?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/** The part of the screen that is not under a phone's keyboard. Zooming in changes the height too, so that is taken out. */
+function useVisible() {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return;
+    const look = () => {
+      const height = v.height * v.scale;
+      setBox(v.scale < 1.05 && window.innerHeight - height > 120 ? { top: v.offsetTop, height } : null);
+    };
+    look();
+    v.addEventListener("resize", look);
+    v.addEventListener("scroll", look);
+    return () => {
+      v.removeEventListener("resize", look);
+      v.removeEventListener("scroll", look);
+    };
+  }, []);
+  return box && { top: box.top + box.height / 2, maxHeight: box.height - 16 };
+}
+
+/** With `guard`, closing asks first once something was typed. */
+export function Modal({ title, note, onClose, children, wide, guard }: { title: string; note?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; guard?: boolean }) {
+  const typed = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const visible = useVisible();
   return (
-    <RadixDialog.Root open onOpenChange={(o) => !o && onClose()}>
+    <RadixDialog.Root open onOpenChange={(o) => !o && (guard && typed.current ? setAsking(true) : onClose())}>
       <RadixDialog.Portal>
         <div className="kl">
           <RadixDialog.Overlay className="fixed inset-0 z-[90] bg-[hsl(20_45%_9%/0.55)]" />
@@ -122,16 +148,29 @@ export function Modal({ title, note, onClose, children, wide }: { title: string;
             data-sheet="white"
             aria-describedby={undefined}
             onInteractOutside={(e) => e.preventDefault()}
+            onInput={() => (typed.current = true)}
+            style={visible ?? undefined}
             className={cn("fixed left-1/2 top-1/2 z-[91] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border shadow-xl", wide ? "max-w-3xl" : "max-w-lg")}
           >
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b bg-background px-5 py-4">
-              <div>
-                <RadixDialog.Title className="text-lg font-bold [font-stretch:108%]">{title}</RadixDialog.Title>
-                {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
+            <div className="sticky top-0 z-10 bg-background">
+              <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
+                <div>
+                  <RadixDialog.Title className="text-lg font-bold [font-stretch:108%]">{title}</RadixDialog.Title>
+                  {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
+                </div>
+                <RadixDialog.Close asChild>
+                  <IconButton label="Close" className="-mr-2 -mt-1"><X className="h-4 w-4" /></IconButton>
+                </RadixDialog.Close>
               </div>
-              <RadixDialog.Close asChild>
-                <IconButton label="Close" className="-mr-2 -mt-1"><X className="h-4 w-4" /></IconButton>
-              </RadixDialog.Close>
+              {asking && (
+                <div role="alertdialog" aria-label="Close without saving?" className="flex flex-wrap items-center justify-between gap-3 border-b bg-accent px-5 py-3">
+                  <p className="text-sm font-medium">Close without saving?</p>
+                  <div className="flex gap-2">
+                    <Button tone="line" autoFocus onClick={() => setAsking(false)}>Keep editing</Button>
+                    <Button tone="danger" onClick={onClose}>Close</Button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="p-5">{children}</div>
           </RadixDialog.Content>
@@ -152,10 +191,13 @@ export function Form({ children, onSubmit, onCancel, submit, busy, error }: { ch
       }}
     >
       {children}
-      <Problem>{error}</Problem>
-      <div className="flex justify-end gap-2 pt-1">
-        {onCancel && <Button tone="line" onClick={onCancel}>Cancel</Button>}
-        <Button type="submit" busy={busy}>{submit}</Button>
+      {/* In a dialog this stays in view, so Save is never below the fold or under a keyboard */}
+      <div className="grid gap-3 pt-1 [[role=dialog]_&]:sticky [[role=dialog]_&]:bottom-0 [[role=dialog]_&]:-mx-5 [[role=dialog]_&]:-mb-5 [[role=dialog]_&]:border-t [[role=dialog]_&]:bg-background [[role=dialog]_&]:px-5 [[role=dialog]_&]:py-3">
+        <Problem>{error}</Problem>
+        <div className="flex justify-end gap-2">
+          {onCancel && <Button tone="line" onClick={onCancel}>Cancel</Button>}
+          <Button type="submit" busy={busy}>{submit}</Button>
+        </div>
       </div>
     </form>
   );
@@ -264,8 +306,11 @@ export function Mark({ name }: { name: string }) {
 
 export const openFile = (accept: string, multiple = false) =>
   new Promise<File[]>((done) => {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept, multiple });
-    input.onchange = () => done([...(input.files ?? [])]);
-    input.oncancel = () => done([]);
+    const input = Object.assign(document.createElement("input"), { type: "file", accept, multiple, hidden: true });
+    const end = (files: File[]) => (input.remove(), done(files));
+    input.onchange = () => end([...(input.files ?? [])]);
+    input.oncancel = () => end([]);
+    // Safari can forget an input that is not on the page before the person has chosen
+    document.body.append(input);
     input.click();
   });
