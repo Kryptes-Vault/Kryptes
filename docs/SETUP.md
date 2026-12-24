@@ -4,14 +4,14 @@ Do these in order. The web app needs the database change first.
 
 ## 1. Supabase
 
-1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. The newest are `008_vault_keys_and_hardening.sql` and `009_emergency_access.sql`. Both can be run twice safely.
+1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `010` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because new projects do not open tables to the app by default.
 2. **Authentication, URL Configuration**: set the site URL and add these redirect URLs for each address you use:
    - `https://YOUR_SITE/auth/callback`
    - `https://YOUR_SITE/auth/reset`
    - the same two for `http://localhost:5173`
 3. **Authentication, Multi-Factor**: turn on authenticator apps (TOTP).
 4. **Authentication, Providers**: turn on the sign-in services you want.
-5. **Authentication, Hooks, Send Email**: point it at `https://YOUR_SERVER/api/auth/send-email-hook` and copy its secret. Emails must include the code, because sign-up and password reset ask for it.
+5. **Authentication, Hooks, Send Email**: point it at `https://YOUR_SERVER/api/auth/send-email-hook` and copy its secret. Emails must include the code, because sign-up and password reset ask for it. Supabase waits only a few seconds for the hook, so a server that sleeps when idle will miss some emails. In that case leave the hook off and use **Authentication, Emails, SMTP Settings** instead, with `{{ .Token }}` in the "Confirm signup" and "Reset password" templates.
 
 ## 2. Cloudflare R2
 
@@ -34,7 +34,7 @@ Root directory `backend`, build `npm install`, start `npm start`.
 
 | Variable | Needed for |
 |----------|------------|
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Everything |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Everything. The second is the secret key (`sb_secret_...`), or the older "service_role" key |
 | `FRONTEND_URL` | Requests from the web app |
 | `R2_ENDPOINT_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Documents |
 | `SUPABASE_HOOK_SECRET` | Sign-in emails |
@@ -49,7 +49,7 @@ No longer used: `REDIS_URL`, `SESSION_SECRET`, `API_BASE_URL`, and the Bitwarden
 | Variable | Value |
 |----------|-------|
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | The public "anon" key |
+| `VITE_SUPABASE_ANON_KEY` | The publishable key (`sb_publishable_...`), or the older public "anon" key |
 | `VITE_BACKEND_URL` | Optional. Without it, `/api` goes to the server named in `vercel.json` |
 
 If you use another server address, or a custom Supabase domain, change it in `vercel.json` too: its security policy lists the allowed addresses.
