@@ -12,7 +12,7 @@ import { askToOpen, createSheet, sheetContents, sheetFile, sheetStatus } from ".
 import { sendEmailHook } from "./emailHook";
 import { legacyItems } from "./legacy";
 import { limit } from "./limit";
-import { mailReady } from "./mail";
+import { mailRoute } from "./mail";
 import * as storage from "./storage";
 
 export const app = express();
@@ -23,7 +23,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get(["/ping", "/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured(), email: mailReady() }));
+app.get(["/ping", "/health"], (_req, res) => void res.json({ status: "up", storage: storage.configured(), email: mailRoute() }));
 
 // Signature checks need the exact bytes, so this comes before the JSON parser
 app.post("/api/auth/send-email-hook", express.raw({ type: () => true, limit: "100kb" }), sendEmailHook);
@@ -85,7 +85,6 @@ const server = app.listen(Number(process.env.PORT ?? 4000), process.env.BIND_HOS
   console.log(`Kryptes server is up on port ${process.env.PORT ?? 4000}`);
   for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) if (!process.env[name]) console.error(`${name} is not set. Nobody can sign in to this server.`);
   if (!storage.configured()) console.warn("R2_* is not set. Documents are unavailable.");
-  if (!mailReady()) console.warn("No email settings. Sign-in emails and emergency sheets are unavailable.");
 });
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.on(signal, () => {

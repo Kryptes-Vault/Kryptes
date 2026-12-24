@@ -1,4 +1,4 @@
-/** Every email Kryptes sends. The same file is used by the edge function in supabase/functions/send-email-hook. */
+/** Every email Kryptes sends. The same file is used by the edge function in supabase/functions/mailer. */
 
 export type EmailData = {
   email_action_type: string;
@@ -114,9 +114,11 @@ export const newAccount = (to: string, a: { email: string; how: string; when: st
     facts: [["Email", a.email], ["Signed up with", a.how], ["When", a.when], ["Accounts now", String(a.total)]], end: "",
   });
 
-export const mailBroken = (to: string, a: { reason: string; when: string; fix: string }) =>
+export const mailBroken = (to: string, a: { reason: string; when: string; refused: boolean }) =>
   sheet(to, "Action needed: Kryptes cannot send email through Gmail", {
-    tag: "Owner", title: "Gmail has stopped accepting our emails",
-    lines: ["Kryptes could not sign in to Gmail. The app password was probably cancelled.", "Create a new app password, then replace the old one in Supabase."],
-    facts: [["First seen", a.when], ["Gmail said", a.reason]], link: ["Open app passwords", a.fix], end: "",
+    tag: "Owner", title: a.refused ? "Gmail no longer accepts our app password" : "Gmail is not taking our emails",
+    lines: a.refused
+      ? ["Google has cancelled the app password that Kryptes uses, or it was changed.", "Create a new app password. Then replace GMAIL_APP_PASSWORD in Supabase, under Edge Functions, Secrets."]
+      : ["Kryptes could not send through Gmail. If the reason below mentions a limit, it clears by itself within a day.", "This email came through the backup sender."],
+    facts: [["First seen", a.when], ["Reason", a.reason]], link: a.refused ? ["Open app passwords", "https://myaccount.google.com/apppasswords"] : undefined, end: "",
   });

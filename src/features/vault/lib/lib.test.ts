@@ -202,7 +202,7 @@ describe("sign-in emails", () => {
     expect(newAccount("o@x.com", { email: '"<img src=x>"@x.com', how: "Google", when: "now", total: 1 }).html).not.toContain("<img");
   });
   it("uses the same text on the server and in the edge function", () => {
-    expect(readFileSync("supabase/functions/send-email-hook/authEmails.ts", "utf8")).toBe(readFileSync("backend/authEmails.ts", "utf8"));
+    expect(readFileSync("supabase/functions/mailer/authEmails.ts", "utf8")).toBe(readFileSync("backend/authEmails.ts", "utf8"));
   });
 });
 

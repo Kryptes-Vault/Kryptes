@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Request, Response } from "express";
-import { mailReady, notice, sendMail } from "./mail";
+import { notice, sendMail } from "./mail";
 import * as storage from "./storage";
 import { admin } from "./supabaseAdmin";
 
@@ -32,7 +32,6 @@ export async function createSheet(req: Request, res: Response) {
   const b64 = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9+/=]{16,120}$/.test(s);
   if (!/^[0-9a-f]{64}$/.test(String(tokenHash)) || !b64(wrappedKey) || !b64(wrappedIv) || !(scope === "family" || scope === "all") || !Number.isInteger(waitDays) || waitDays < 3 || waitDays > 30)
     return void res.status(400).json({ error: "That request was not valid." });
-  if (!mailReady()) return void res.status(503).json({ error: "The server cannot send email yet, so it could not warn you if someone used the sheet. No sheet was made." });
   const { userId, email } = res.locals;
   if (!email) return void res.status(400).json({ error: "Your account has no email address, so we could not warn you. No sheet was made." });
   // Sent first: a sheet must not exist unless its warnings can arrive

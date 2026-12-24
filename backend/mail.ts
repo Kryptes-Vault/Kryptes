@@ -1,8 +1,28 @@
 import nodemailer from "nodemailer";
 import { type Message, type Sheet, sheet } from "./authEmails";
+import { admin } from "./supabaseAdmin";
 
 const GMAIL = ["GMAIL_USER", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN"];
-export const mailReady = () => !!(process.env.BREVO_API_KEY && process.env.MAIL_FROM) || !!process.env.SMTP_URL || GMAIL.every((n) => process.env[n]);
+/** Which way email leaves this server. With no mail settings of its own, it uses the mailer function in Supabase. */
+export const mailRoute = () =>
+  process.env.BREVO_API_KEY && process.env.MAIL_FROM ? "brevo" : process.env.SMTP_URL ? "smtp" : GMAIL.every((n) => process.env[n]) ? "gmail" : "supabase";
+
+async function viaSupabase(message: Message) {
+  const jobs = () => admin().from("mail_jobs");
+  const { data, error } = await jobs().insert({ kind: "message", message }).select("id").single();
+  if (error) throw new Error(error.message);
+  try {
+    const res = await fetch(`${process.env.SUPABASE_URL!.trim().replace(/\/$/, "")}/functions/v1/mailer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job: data.id }),
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (!res.ok) throw new Error(`The mailer answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  } finally {
+    await jobs().delete().eq("id", data.id);
+  }
+}
 
 /** Brevo is reached over HTTPS, which works on hosts that block mail ports, such as Render's free plan. */
 async function viaBrevo(m: Message) {
@@ -17,10 +37,10 @@ async function viaBrevo(m: Message) {
   if (!res.ok) throw new Error(`Brevo answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
-/** Brevo first, then SMTP_URL for any other mail service, then Gmail. */
 export async function sendMail(...messages: Message[]) {
-  if (process.env.BREVO_API_KEY && process.env.MAIL_FROM) return void (await Promise.all(messages.map(viaBrevo)));
-  if (!mailReady()) throw new Error(`Set BREVO_API_KEY and MAIL_FROM, or SMTP_URL, or ${GMAIL.join(", ")}, to send email`);
+  const route = mailRoute();
+  if (route === "brevo") return void (await Promise.all(messages.map(viaBrevo)));
+  if (route === "supabase") return void (await Promise.all(messages.map(viaSupabase)));
   const { SMTP_URL, GMAIL_USER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, MAIL_FROM } = process.env;
   const transport = SMTP_URL
     ? nodemailer.createTransport(SMTP_URL)
