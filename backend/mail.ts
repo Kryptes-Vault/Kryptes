@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import type { Message } from "./authEmails";
+import { type Message, type Sheet, sheet } from "./authEmails";
 
 const GMAIL = ["GMAIL_USER", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN"];
 export const mailReady = () => !!(process.env.BREVO_API_KEY && process.env.MAIL_FROM) || !!process.env.SMTP_URL || GMAIL.every((n) => process.env[n]);
@@ -32,13 +32,6 @@ export async function sendMail(...messages: Message[]) {
   await Promise.all(messages.map((m) => transport.sendMail({ from, ...m })));
 }
 
-/** A plain notice. Callers pass only fixed text, dates and our own address, so nothing in it needs escaping. */
-export const notice = (to: string, subject: string, lines: string[], link?: [text: string, url: string]): Message => ({
-  to,
-  subject,
-  text: [...lines, ...(link ? [`${link[0]}: ${link[1]}`] : [])].join("\n\n"),
-  html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#22140d">
-<p style="font-size:20px;font-weight:bold;color:#c84a04;margin:0 0 24px">Kryptes</p>
-${lines.map((l) => `<p style="font-size:16px;line-height:1.5;margin:0 0 16px">${l}</p>`).join("\n")}
-${link ? `<p style="margin:24px 0 0"><a href="${link[1]}" style="display:inline-block;background:#c84a04;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">${link[0]}</a></p>` : ""}</div>`,
-});
+/** A notice about emergency access. */
+export const notice = (to: string, subject: string, lines: string[], link?: Sheet["link"]): Message =>
+  sheet(to, subject, { tag: "Emergency", title: subject, lines, link, end: "" });

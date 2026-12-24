@@ -1,7 +1,7 @@
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { type HookPayload, messagesFor } from "../../../../backend/authEmails";
+import { type HookPayload, messagesFor, newAccount } from "../../../../backend/authEmails";
 import { network, validCard } from "../views/Banking";
 import { webLink } from "../views/Passwords";
 import * as c from "./crypto";
@@ -183,12 +183,23 @@ describe("sign-in emails", () => {
       const [m] = messagesFor({ user: { email: "a@x.com" }, email_data: { ...data, email_action_type: type } }, "https://p.supabase.co/");
       expect(m.to).toBe("a@x.com");
       expect(m.html).toContain("123456");
-      expect(m.text.includes("https://p.supabase.co/auth/v1/verify?token=H")).toBe(type !== "reauthentication");
+      expect(m.text.includes("https://p.supabase.co/auth/v1/verify?token=H")).toBe(type === "magiclink" || type === "invite");
     }
     const change: HookPayload = { user: { email: "old@x.com", new_email: "new@x.com" }, email_data: { ...data, email_action_type: "email_change", token_new: "654321", token_hash_new: "HN" } };
     const [old, next] = messagesFor(change, "https://p.supabase.co");
     expect([old.to, old.text.includes("123456"), old.text.includes("token=HN")]).toEqual(["old@x.com", true, true]);
     expect([next.to, next.text.includes("654321"), next.text.includes("token=H&")]).toEqual(["new@x.com", true, true]);
+  });
+  it("warns about every security change, and tells the old address when the email changes", () => {
+    for (const type of ["password_changed", "phone_changed", "mfa_factor_enrolled", "mfa_factor_unenrolled", "identity_linked", "identity_unlinked"]) {
+      const [m] = messagesFor({ user: { email: "a@x.com" }, email_data: { ...data, token: "", email_action_type: `${type}_notification` } }, "https://p.supabase.co");
+      expect([m.to, /undefined|Code:/.test(m.text)]).toEqual(["a@x.com", false]);
+    }
+    const [moved] = messagesFor({ user: { email: "new@x.com" }, email_data: { ...data, email_action_type: "email_changed_notification", old_email: "old@x.com" } }, "https://p.supabase.co");
+    expect(moved.to).toBe("old@x.com");
+  });
+  it("never lets an address add its own HTML", () => {
+    expect(newAccount("o@x.com", { email: '"<img src=x>"@x.com', how: "Google", when: "now", total: 1 }).html).not.toContain("<img");
   });
   it("uses the same text on the server and in the edge function", () => {
     expect(readFileSync("supabase/functions/send-email-hook/authEmails.ts", "utf8")).toBe(readFileSync("backend/authEmails.ts", "utf8"));
