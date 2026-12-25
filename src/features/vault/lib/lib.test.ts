@@ -155,6 +155,11 @@ describe("bank statements", () => {
     expect(s.categorise("ACH D- ZERODHA BROKING", -100)).toBe("Investments");
     expect(s.categorise("UPI/RAVI KUMAR/98765@ybl", -100)).toBe("Transfers");
     expect(s.categorise("ANYTHING", 100)).toBe("Income");
+    // NACH is only how the money was taken, so the name decides
+    for (const [text, to] of [
+      ["NACH STAR HEALTH INS", "Bills"], ["NACH-LIC OF INDIA-77", "Bills"], ["NACH HDFC LIFE", "Bills"], ["NACH AIRTEL", "Bills"], ["NACH GROWW", "Investments"], ["ACH LIC MF", "Investments"],
+      ["NACH-HOME LOAN EMI", "Loans"], ["NACH/LIC HOUSING FINANCE/991", "Loans"], ["NACH BAJAJ FINANCE", "Loans"], ["NACH TVS 8812", "Loans"], ["NACH RTN CHRG LIC 0504", "Fees"], ["UPI-MAX LIFESTYLE", "Shopping"],
+    ]) expect([text, s.categorise(text, -100)]).toEqual([text, to]);
     expect(s.payee("UPI-RAVI KUMAR-9876@ybl-123")).toBe(s.payee("UPI/RAVI KUMAR/555666"));
     expect(s.categorise("UPI/RAVI KUMAR/1", -100, { [s.payee("UPI-RAVI KUMAR-2")]: "Rent" })).toBe("Rent");
     const t = (date: string, amount: number, category = "Food") => ({ date, text: "x", amount, category });

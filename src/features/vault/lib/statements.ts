@@ -7,8 +7,35 @@ export const SPEND_CATEGORIES = [
 ];
 export const INCOME = "Income";
 
+/** Insurance companies as banks print them, with the name Kryptes shows. The family file and the categories both use this list. */
+export const INSURERS: [RegExp, string?][] = [
+  [/pmjjby|jeevan jyoti/, "PMJJBY life cover"],
+  [/pmsby|suraksha bima/, "PMSBY accident cover"],
+  [/\blic\b|life insurance corp/, "LIC"],
+  [/hdfc (standard )?life/, "HDFC Life"],
+  [/hdfc ergo/, "HDFC ERGO"],
+  [/icici pru(dential)? (life|ins)|iciciprulife/, "ICICI Prudential Life"],
+  [/icici lombard/, "ICICI Lombard"],
+  [/sbi life/, "SBI Life"],
+  [/sbi general/, "SBI General"],
+  [/max life\b/, "Axis Max Life"],
+  [/tata aia/, "Tata AIA"],
+  [/tata aig/, "Tata AIG"],
+  [/bajaj (allianz|life|general)/, "Bajaj insurance"],
+  [/star health/, "Star Health"],
+  [/(niva|max) bupa/, "Niva Bupa"],
+  [/care health/, "Care Health"],
+  [/\backo\b/, "ACKO"],
+  [/digit (general|ins)|go ?digit/, "Digit"],
+  [/policy ?bazaar/, "Policybazaar"],
+  [/insurance|\bassurance\b/],
+];
+/** What banks print when they charge for a failed automatic payment: "NACH RTN CHRG", "ECS RETURN CHARGES", "NACH BOUNCE FEE". */
+export const BOUNCE_FEE = /\b(rtn|return|returned|bounced?|dishonou?r)\b.*\b(ch(ar)?ges?|chrgs?|chgs?|chg|fees?|penalty)\b/;
+
 /** First match wins, so the specific lists come before the broad ones. */
 const RULES: [string, RegExp][] = [
+  ["Fees", BOUNCE_FEE],
   ["Groceries", /blinkit|zepto|instamart|bigbasket|big basket|dmart|d-mart|jiomart|grocer|kirana|supermarket|reliance fresh|spencer|more retail|dunzo/],
   ["Food", /swiggy|zomato|restaurant|cafe|coffee|starbucks|domino|pizza|mcdonald|kfc|burger|eatery|dhaba|biryani|bakery|food/],
   ["Subscriptions", /netflix|spotify|prime video|amazon prime|hotstar|jiocinema|youtube|apple\.com|icloud|google one|google play|sony ?liv|zee5|audible|adobe|openai|chatgpt|canva|subscription/],
@@ -16,13 +43,16 @@ const RULES: [string, RegExp][] = [
   ["Travel", /uber|\bola\b|olacabs|rapido|irctc|railway|metro|indigo|air india|vistara|akasa|spicejet|makemytrip|goibibo|cleartrip|redbus|oyo|airbnb|hotel|fastag|toll|parking/],
   ["Health", /apollo|pharmacy|pharmeasy|1mg|netmeds|hospital|clinic|medical|diagnostic|lab\b|practo|doctor|gym|cult\.?fit/],
   ["Education", /school|college|university|tuition|udemy|coursera|byju|unacademy|exam fee|course/],
-  ["Investments", /zerodha|groww|upstox|kite|mutual fund|\bsip\b|\bnps\b|\bppf\b|smallcase|kuvera|indmoney|coin by|\bfd\b|fixed deposit|nse clearing|iccl/],
-  ["Loans", /\bemi\b|loan|bajaj fin|home credit|\bnach\b|\bcred\b|credit card|cc payment|card payment|autopay cc/],
+  ["Investments", /zerodha|groww|upstox|kite|mutual fund|\blic mf\b|\bsip\b|\bnps\b|\bppf\b|smallcase|kuvera|indmoney|coin by|\bfd\b|fixed deposit|nse clearing|iccl/],
+  ["Loans", /\bemi\b|loan|bajaj fin|home credit|\blic (housing|hfl)|\blichfl|\bcred\b|credit card|cc payment|card payment|autopay cc/],
+  ...INSURERS.map(([re]): [string, RegExp] => ["Bills", re]),
   ["Rent", /\brent\b|nobroker|landlord|maintenance|society/],
-  ["Bills", /electric|bescom|tata power|adani|torrent|bses|water bill|gas bill|indane|broadband|airtel|\bjio\b|vodafone|\bvi\b|bsnl|act fiber|recharge|insurance|\blic\b|billdesk|bill ?pay|dth|tata play|postpaid/],
+  ["Bills", /electric|bescom|tata power|adani|torrent|bses|water bill|gas bill|indane|broadband|airtel|\bjio\b|vodafone|\bvi\b|bsnl|act fiber|recharge|billdesk|bill ?pay|dth|tata play|postpaid/],
   ["Shopping", /amazon|flipkart|myntra|ajio|meesho|nykaa|snapdeal|tata ?cliq|croma|reliance digital|decathlon|ikea|zara|h&m|lifestyle|westside|pantaloons|mall|store/],
   ["Cash", /\batm\b|cash wdl|cash withdrawal|\batw\b|\bnwd\b|\beaw\b/],
   ["Fees", /charge|\bfee\b|\bgst\b|penalty|sms chrg|amc\b/],
+  // NACH only means that it was taken automatically, so it says "loan" when nothing else is known
+  ["Loans", /\bnach\b/],
   ["Transfers", /\bupi\b|\bneft\b|\bimps\b|\brtgs\b|transfer|\btrf\b/],
 ];
 
@@ -43,7 +73,7 @@ export function categorise(text: string, amount: number, rules: Record<string, s
   const own = rules[payee(text)];
   if (own) return own;
   if (amount > 0) return INCOME;
-  const t = text.toLowerCase().replace(/[_/|*-]+/g, " ");
+  const t = text.toLowerCase().replace(/[_/|*-]+/g, " ").replace(/\s+/g, " ");
   return RULES.find(([, re]) => re.test(t))?.[0] ?? "Other";
 }
 
@@ -219,13 +249,15 @@ export function dropRepeats(incoming: Txn[], existing: Txn[]) {
 
 export type Month = { month: string; income: number; spent: number; byCategory: Record<string, number> };
 
-/** Moving money into investments or between accounts still leaves this account, so it counts as money out. */
-export function byMonth(txns: Txn[]): Month[] {
+/** Moving money into investments or between accounts still leaves this account, so it counts as money out. `skip` holds payments that came back. */
+export function byMonth(txns: Txn[], skip: Set<Txn> = new Set()): Month[] {
   const map = new Map<string, Month>();
   for (const t of txns) {
     const key = t.date.slice(0, 7);
     const m = map.get(key) ?? { month: key, income: 0, spent: 0, byCategory: {} };
-    if (t.amount > 0) m.income += t.amount;
+    if (skip.has(t)) {
+      // Nothing was paid and nothing was earned, but the month still has transactions to show
+    } else if (t.amount > 0) m.income += t.amount;
     else {
       m.spent -= t.amount;
       m.byCategory[t.category] = (m.byCategory[t.category] ?? 0) - t.amount;
@@ -241,7 +273,7 @@ export const monthName = (m: string, style: "long" | "short" = "long") =>
   new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: style, year: style === "long" ? "numeric" : "2-digit", timeZone: "UTC" });
 
 /** Plain facts about one month. Each says exactly what was counted. */
-export function insights(months: Month[], month: string, txns: Txn[]): string[] {
+export function insights(months: Month[], month: string, txns: Txn[], skip: Set<Txn> = new Set()): string[] {
   const i = months.findIndex((m) => m.month === month);
   if (i < 0) return [];
   const now = months[i];
@@ -255,8 +287,10 @@ export function insights(months: Month[], month: string, txns: Txn[]): string[] 
       .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
     if (moves[0]?.diff) out.push(`${moves[0].c} changed the most: ${rupees(Math.abs(moves[0].diff))} ${moves[0].diff > 0 ? "more" : "less"} than in ${monthName(prev.month)}.`);
   }
-  const big = txns.filter((t) => t.date.startsWith(month) && t.amount < 0).sort((a, b) => a.amount - b.amount)[0];
+  const big = txns.filter((t) => t.date.startsWith(month) && t.amount < 0 && !skip.has(t)).sort((a, b) => a.amount - b.amount)[0];
   if (big) out.push(`The largest payment was ${rupees(-big.amount)}: ${big.text.slice(0, 60)}.`);
   if (now.byCategory.Subscriptions) out.push(`Subscriptions took ${rupees(now.byCategory.Subscriptions)}.`);
+  const sentBack = [...skip].filter((t) => t.date.startsWith(month) && t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  if (sentBack) out.push(`${rupees(sentBack)} came back from payments that failed or were returned, so it is not counted as money in or out.`);
   return out;
 }

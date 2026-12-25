@@ -3,6 +3,7 @@ import { attention, datesOf, urgent } from "./attention";
 import { watchCover } from "./cover";
 import { findRecords, insurerIn, newFindings, returnedPayments, sourceOf } from "./family";
 import type { Item, RecordData, Txn } from "./items";
+import { byMonth, insights } from "./statements";
 
 const t = (date: string, text: string, rupees: number): Txn => ({ date, text, amount: Math.round(rupees * 100), category: "" });
 const LIC = "ACH D- LIC OF INDIA-77";
@@ -64,6 +65,19 @@ describe("cover watch", () => {
     }
     expect(returnedPayments([t("2026-04-05", LIC, -2400), t("2026-04-06", "NEFT SALARY", 2400), t("2026-04-06", "ACH RTN", 2300)]).size).toBe(0);
     expect(findRecords([t("2026-04-05", LIC, -2400), t("2026-04-06", "ACH D RTN-LIC", 2400)])).toEqual([]);
+  });
+  it("counts a payment that came back as neither spent nor earned", () => {
+    const txns = [
+      t("2026-03-01", "SALARY", 50000), t("2026-03-31", LIC, -2400), t("2026-04-02", "ACH D RTN-LIC", 2400), t("2026-04-08", LIC, -2400), t("2026-04-09", "UPI-RAVI", 500),
+      t("2026-05-05", LIC, -2400), t("2026-05-06", "ACH RTN", 2400),
+    ];
+    const skip = new Set([...returnedPayments(txns)].flat());
+    const months = byMonth(txns, skip);
+    // May holds nothing else, and still has to be there to open
+    expect(months.map((m) => [m.month, m.income, m.spent])).toEqual([["2026-03", 5000000, 0], ["2026-04", 50000, 240000], ["2026-05", 0, 0]]);
+    expect(insights(months, "2026-04", txns, skip).at(-1)).toMatch(/^₹2,400 came back/);
+    expect(insights(months, "2026-05", txns, skip).join()).not.toContain("largest");
+    expect(byMonth(txns)[0].spent).toBe(240000);
   });
   it("uses the bank's failed payment fee as a hint, never as a premium", () => {
     const items = [pol(), st("a", ...paid, ...life("2026-04"), t("2026-04-07", "NACH RTN CHRG LIC 0504", -590))];

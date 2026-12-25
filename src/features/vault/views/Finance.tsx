@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { watchCover } from "../lib/cover";
-import { findRecords, newFindings } from "../lib/family";
+import { findRecords, newFindings, returnedPayments } from "../lib/family";
 import type { Item, Txn } from "../lib/items";
 import { pdfWords, PdfPasswordNeeded } from "../lib/pdf";
 import {
@@ -168,15 +168,16 @@ function Spending({ month }: { month: Month }) {
   );
 }
 
+const SENT_BACK = "Sent back";
 type Line = Txn & { from: Item<"statement">; index: number };
 
-function Transactions({ month, statements }: { month: string; statements: Item<"statement">[] }) {
+function Transactions({ month, statements, returned }: { month: string; statements: Item<"statement">[]; returned: Set<Txn> }) {
   const vault = useVault();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const lines = useMemo(
-    () => statements.flatMap((from) => from.data.txns.map((t, index): Line => ({ ...t, from, index }))).filter((t) => t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date)),
-    [statements, month],
+    () => statements.flatMap((from) => from.data.txns.map((t, index): Line => ({ ...t, category: returned.has(t) ? SENT_BACK : t.category, from, index }))).filter((t) => t.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date)),
+    [statements, month, returned],
   );
   const shown = lines.filter((t) => (category === "All" || t.category === category) && t.text.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -209,9 +210,13 @@ function Transactions({ month, statements }: { month: string; statements: Item<"
           <li key={`${t.from.id}${t.index}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm sm:grid-cols-[5.5rem_1fr_9.5rem_8rem]">
             <span className="tabular-nums text-muted-foreground max-sm:order-3">{t.date}</span>
             <span className="min-w-0 break-words max-sm:order-1">{t.text}</span>
-            <select aria-label={`Category of ${t.text}`} value={t.category} onChange={(e) => void recategorise(t, e.target.value)} className="h-9 border bg-transparent px-2 max-sm:order-4">
-              {[...new Set([...CATEGORIES, t.category])].map((c) => <option key={c}>{c}</option>)}
-            </select>
+            {t.category === SENT_BACK ? (
+              <span className="px-2 leading-9 text-muted-foreground max-sm:order-4" title="The payment and the money that came back cancel out, so neither is counted">{SENT_BACK}</span>
+            ) : (
+              <select aria-label={`Category of ${t.text}`} value={t.category} onChange={(e) => void recategorise(t, e.target.value)} className="h-9 border bg-transparent px-2 max-sm:order-4">
+                {[...new Set([...CATEGORIES, t.category])].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            )}
             <span className="text-right tabular-nums max-sm:order-2">{t.amount > 0 ? "+" : "−"}{rupees(Math.abs(t.amount), true)}</span>
           </li>
         ))}
@@ -229,7 +234,8 @@ export default function Finance() {
   const [removing, setRemoving] = useState<Item<"statement"> | null>(null);
   const [chosen, setChosen] = useState("");
   const txns = useMemo(() => statements.flatMap((s) => s.data.txns), [statements]);
-  const months = useMemo(() => byMonth(txns), [txns]);
+  const returned = useMemo(() => new Set([...returnedPayments(txns)].flat()), [txns]);
+  const months = useMemo(() => byMonth(txns, returned), [txns, returned]);
   const records = useItems("record");
   const found = useMemo(() => newFindings(findRecords(txns), records.map((r) => r.data), vault.prefs.ignored).length, [txns, records, vault.prefs.ignored]);
   const unpaid = useMemo(() => watchCover(vault.items).filter((c) => c.state === "unpaid" || c.state === "returned"), [vault.items]);
@@ -269,9 +275,9 @@ export default function Finance() {
                 <Spending month={month} />
               </div>
               <ul className="grid gap-2 border bg-accent p-5 text-sm leading-relaxed">
-                {insights(months, month.month, txns).map((s) => <li key={s}>{s}</li>)}
+                {insights(months, month.month, txns, returned).map((s) => <li key={s}>{s}</li>)}
               </ul>
-              <Transactions month={month.month} statements={statements} />
+              <Transactions month={month.month} statements={statements} returned={returned} />
             </div>
           ) : (
             <ul className="divide-y border">

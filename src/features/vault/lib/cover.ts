@@ -118,7 +118,7 @@ export function watchCover(items: Item[], now = today()): Cover[] {
 
     const both = twins.length > 1 ? ` You have ${twins.length} policies here with about this premium, so check each of them.` : "";
     const sent = own.filter((t) => back.has(t) && t.date > last).at(-1);
-    if (sent) return result("returned", `The bank sent back ${rupees(-sent.amount)} on ${showDate(back.get(sent)!)}, so this premium was not paid. No later payment was found.${both}`, { due, last });
+    if (sent) return result("returned", `The bank sent back ${rupees(-sent.amount)} on ${showDate(back.get(sent)!.date)}, so this premium was not paid. No later payment was found.${both}`, { due, last });
 
     // Another amount to the same company may be this premium after a rise. One that was also paid before is another policy.
     const other = now > plusDays(due, wait(every)) && all.filter((t) => !back.has(t) && day(t.date) >= day(due) - EARLY[every] && t.date > last && !same.some((k) => k.premium && near(k.premium, -t.amount))

@@ -1,6 +1,6 @@
 /** The family file: finding policies, loans and savings in saved statements, and the dates that matter. All on this device. */
 import type { RecordData, RecordType, Txn } from "./items";
-import { payeeWords, rupees } from "./statements";
+import { BOUNCE_FEE, INSURERS, payeeWords, rupees } from "./statements";
 
 /** `date` names the one date worth a reminder. `nominee` marks what a family can only claim smoothly with a nominee on it. */
 export const TYPES: Record<RecordType, { label: string; date: string; nominee?: true }> = {
@@ -23,26 +23,7 @@ export const TYPE_LIST = Object.keys(TYPES) as RecordType[];
 const PAID: [RecordType, RegExp, string?][] = [
   ["loan", /\blic (housing|hfl)|\blichfl/, "LIC Housing Finance"],
   ["investment", /\blic (mf|mutual)/, "LIC Mutual Fund"],
-  ["insurance", /pmjjby|jeevan jyoti/, "PMJJBY life cover"],
-  ["insurance", /pmsby|suraksha bima/, "PMSBY accident cover"],
-  ["insurance", /\blic\b|life insurance corp/, "LIC"],
-  ["insurance", /hdfc (standard )?life/, "HDFC Life"],
-  ["insurance", /hdfc ergo/, "HDFC ERGO"],
-  ["insurance", /icici pru(dential)? (life|ins)|iciciprulife/, "ICICI Prudential Life"],
-  ["insurance", /icici lombard/, "ICICI Lombard"],
-  ["insurance", /sbi life/, "SBI Life"],
-  ["insurance", /sbi general/, "SBI General"],
-  ["insurance", /max life/, "Axis Max Life"],
-  ["insurance", /tata aia/, "Tata AIA"],
-  ["insurance", /tata aig/, "Tata AIG"],
-  ["insurance", /bajaj (allianz|life|general)/, "Bajaj insurance"],
-  ["insurance", /star health/, "Star Health"],
-  ["insurance", /(niva|max) bupa/, "Niva Bupa"],
-  ["insurance", /care health/, "Care Health"],
-  ["insurance", /\backo\b/, "ACKO"],
-  ["insurance", /digit (general|ins)|go ?digit/, "Digit"],
-  ["insurance", /policy ?bazaar/, "Policybazaar"],
-  ["insurance", /insurance|\bassurance\b/],
+  ...INSURERS.map(([re, name]): [RecordType, RegExp, string?] => ["insurance", re, name]),
   ["pension", /atal pension|\bapy\b/, "Atal Pension Yojana"],
   ["pension", /\bnps\b|nsdl cra|national pension/, "NPS"],
   ["pension", /\bppf\b|public provident/, "PPF"],
@@ -132,13 +113,11 @@ export function recognise(t: Txn): { type: RecordType; provider: string } | null
 }
 
 const SENT_BACK = /\b(rtn|rtnd|ret|return(ed)?|rev|reversal|reversed|bounced?|unpaid|dishonou?red)\b/;
-/** What banks print when they charge for a failed automatic payment: "NACH RTN CHRG", "ECS RETURN CHARGES", "NACH BOUNCE FEE". */
-const BOUNCE_FEE = /\b(rtn|return|returned|bounced?|dishonou?r)\b.*\b(ch(ar)?ges?|chrgs?|chgs?|chg|fees?|penalty)\b/;
 export const isBounceFee = (t: Txn) => t.amount < 0 && BOUNCE_FEE.test(plainText(t.text));
 
-/** Payments the bank sent back: the same amount returned within 10 days, by name or marked as a return. */
-export function returnedPayments(txns: Txn[]): Map<Txn, string> {
-  const back = new Map<Txn, string>();
+/** Payments the bank sent back, each with the money that returned: the same amount within 10 days, by name or marked as a return. */
+export function returnedPayments(txns: Txn[]): Map<Txn, Txn> {
+  const back = new Map<Txn, Txn>();
   const credits = txns.filter((t) => t.amount > 0).sort((a, b) => a.date.localeCompare(b.date));
   if (!credits.length) return back;
   const paid = txns.filter((t) => t.amount < 0).sort((a, b) => b.date.localeCompare(a.date));
@@ -152,7 +131,7 @@ export function returnedPayments(txns: Txn[]): Map<Txn, string> {
       const what = recognise(p);
       return !!what && (by ? by.type === what.type && by.provider === what.provider : marked);
     });
-    if (of) back.set(of, c.date);
+    if (of) back.set(of, c);
   }
   return back;
 }
