@@ -4,7 +4,7 @@ Do these in order. The web app needs the database change first.
 
 ## 1. Supabase
 
-1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `013` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
+1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `014` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
 2. **Authentication, URL Configuration**: set the site URL and add these redirect URLs for each address you use:
    - `https://YOUR_SITE/auth/callback`
    - `https://YOUR_SITE/auth/reset`
@@ -68,5 +68,5 @@ If you use another server address, or a custom Supabase domain, change it in `ve
 
 - `https://YOUR_SERVER/health` answers with `"status":"up"` and `"storage":true` and `"email":"supabase"`.
 - Sign up, set a master password, add a password, upload a document, open a one-time link in a private window.
-- In Family file, set up emergency access and check that the email arrives. Then open `/emergency`, type the key, ask to open, and stop it from the vault.
+- In Family file, set up emergency access and check that the email arrives. Then open `/emergency`, type the key and practise: a second email arrives and nothing opens. Type it again, ask to open, and stop it from the vault.
 - Sign in with an account that has old data. Its passwords, cards and documents move into the new vault when it is set up.

@@ -11,7 +11,7 @@ const NOUN: Record<Kind, string> = { password: "password", secret: "note", card:
 const VERB: Record<LogAction, string> = {
   create: "Added", edit: "Changed", delete: "Deleted", reveal: "Showed", copy: "Copied", share: "Made a one-time link", download: "Downloaded", import: "Imported",
   export: "Exported a copy of your vault", unlock: "Unlocked the vault", password_change: "Changed the master password",
-  emergency_setup: "Made an emergency sheet", emergency_stop: "Stopped emergency access", emergency_request: "Someone asked to open your vault with the emergency sheet", emergency_open: "Your vault was opened with the emergency sheet",
+  emergency_setup: "Made an emergency sheet", emergency_stop: "Stopped emergency access", emergency_request: "Someone asked to open your vault with the emergency sheet", emergency_open: "Your vault was opened with the emergency sheet", emergency_practice: "Someone practised with your emergency sheet",
 };
 
 const title = (i: Item) =>

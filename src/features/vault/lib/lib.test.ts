@@ -5,7 +5,7 @@ import { type HookPayload, messagesFor, newAccount } from "../../../../backend/a
 import { network, validCard } from "../views/Banking";
 import { webLink } from "../views/Passwords";
 import * as c from "./crypto";
-import { sheetRequest } from "./emergency";
+import { type Emergency, examples, practiceDue, practiseBy, practisedOn, sheetRequest } from "./emergency";
 import { readCsv, writeCsv } from "./csv";
 import type { Item } from "./items";
 import * as s from "./statements";
@@ -229,5 +229,20 @@ describe("emergency sheet", () => {
     expect(await c.openBytes(await c.importKey(Uint8Array.from(token.match(/../g)!, (h) => parseInt(h, 16))), box, "owner:vault-key:emergency").catch(() => null)).toBeNull();
     // A sheet is not a recovery key, even for the same letters
     expect((await c.wrapWithRecovery("owner", raw, key)).recovery_key).not.toBe(req.wrappedKey);
+  });
+  it("asks for a practice a week after the sheet is made, then every year, and forgets practice with an older sheet", () => {
+    const row = (o: Partial<Emergency> = {}): Emergency => ({ scope: "family", wait_days: 7, created_at: "2026-01-10T00:00:00+00:00", requested_at: null, opened_at: null, stopped_at: null, practised_at: null, ...o });
+    const on = (d: string) => new Date(`${d}T00:00:00Z`);
+    expect([practiceDue(row(), on("2026-01-16")), practiceDue(row(), on("2026-01-17"))]).toEqual([false, true]);
+    const done = row({ practised_at: "2026-02-01T00:00:00+00:00" });
+    expect(practiseBy(done)).toEqual(on("2027-02-01"));
+    expect([practiceDue(done, on("2027-01-31")), practiceDue(done, on("2027-02-01"))]).toEqual([false, true]);
+    expect(practisedOn(row({ practised_at: "2026-01-09T23:00:00+00:00" }))).toBeNull();
+    expect([practiceDue(null), practiceDue(undefined), practiceDue(row({ requested_at: "2026-01-20T00:00:00+00:00" }), on("2027-01-01"))]).toEqual([false, false, false]);
+  });
+  it("shows a practising family passwords only when the sheet would", () => {
+    const kinds = (s: "family" | "all") => new Set(examples(s).map((i) => i.kind));
+    expect(kinds("family").has("password")).toBe(false);
+    expect(kinds("all").has("password")).toBe(true);
   });
 });

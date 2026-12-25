@@ -8,7 +8,7 @@ import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { deleteAccount } from "./account";
 import { requireUser } from "./auth";
-import { askToOpen, createSheet, sheetContents, sheetFile, sheetStatus } from "./emergency";
+import { askToOpen, createSheet, practise, sheetContents, sheetFile, sheetStatus } from "./emergency";
 import { sendEmailHook } from "./emailHook";
 import { legacyItems } from "./legacy";
 import { limit } from "./limit";
@@ -36,6 +36,7 @@ const bySheet = limit(200, (req) => String(req.body?.token ?? "").slice(0, 64));
 app.use("/api/emergency", express.json({ limit: "10kb" }));
 app.post("/api/emergency/status", bySheet, sheetStatus);
 app.post("/api/emergency/request", bySheet, askToOpen);
+app.post("/api/emergency/practise", bySheet, practise);
 app.post("/api/emergency/contents", bySheet, sheetContents);
 app.post("/api/emergency/file", bySheet, sheetFile);
 

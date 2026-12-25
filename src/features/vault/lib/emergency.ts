@@ -5,18 +5,32 @@ import { recordFields } from "./family";
 import { type Item, openRows, type Row } from "./items";
 
 export type Scope = "family" | "all";
-export type Emergency = { scope: Scope; wait_days: number; created_at: string; requested_at: string | null; opened_at: string | null; stopped_at: string | null };
+export type Emergency = { scope: Scope; wait_days: number; created_at: string; requested_at: string | null; opened_at: string | null; stopped_at: string | null; practised_at: string | null };
 export const SCOPES: Record<Scope, string> = {
   family: "Family file, bank accounts, cards and documents",
   all: "Everything, including passwords, notes and 2FA codes",
 };
 export const WAITS = [3, 7, 14, 30];
 
-export const opensAt = (e: Emergency) => new Date(Date.parse(e.requested_at!) + e.wait_days * 86_400_000);
+export const opensAt = (e: Emergency) => new Date(Date.parse(e.requested_at!) + e.wait_days * DAY);
 export const showTime = (d: Date | string) => new Date(d).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short" });
+
+const DAY = 86_400_000;
+/** When the family last practised with this sheet. A time from before it was made belongs to an older one. */
+export const practisedOn = (e: Emergency) => (e.practised_at && Date.parse(e.practised_at) > Date.parse(e.created_at) ? new Date(e.practised_at) : null);
+/** A week after the sheet is made, then every year. */
+export const practiseBy = (e: Emergency) => {
+  const last = practisedOn(e);
+  return new Date(last ? last.getTime() + 365 * DAY : Date.parse(e.created_at) + 7 * DAY);
+};
+/** Not while someone is waiting or inside: that comes first, and nobody can practise then. */
+export const practiceDue = (e: Emergency | null | undefined, now = new Date()) => !!e && !e.requested_at && practiseBy(e) <= now;
 
 export async function sheetRequest(userId: string, raw: Bytes, key: string, scope: Scope, waitDays: number) {
   const box = await wrapWithSheet(userId, raw, key);
+  // Opened once here, so that a sheet which matches is known to open the vault
+  const back = await unwrapWithSheet(userId, box, key);
+  if (!back || back.some((b, i) => b !== raw[i])) throw new Error("The sheet did not pass its own test. Nothing was changed. Try again.");
   return { tokenHash: await sha256(await emergencyToken(key)), wrappedKey: box.ciphertext, wrappedIv: box.iv, scope, waitDays };
 }
 
@@ -25,6 +39,25 @@ export async function sheetRequest(userId: string, raw: Bytes, key: string, scop
 export type SheetState = { state: "ready" | "waiting" | "stopped" | "open"; at?: string; waitDays: number; scope: Scope };
 export const sheetStatus = (token: string) => post<SheetState>("/api/emergency/status", { token });
 export const askToOpen = (token: string) => post<SheetState>("/api/emergency/request", { token });
+
+export const practise = (token: string) => post<SheetState>("/api/emergency/practise", { token });
+
+/** Made up, and stored nowhere. Shown to a family that is practising. */
+export function examples(scope: Scope): Item[] {
+  const at = "2026-01-01T00:00:00Z";
+  const base = { createdAt: at, updatedAt: at };
+  const family: Item[] = [
+    { ...base, id: "e1", kind: "record", data: { type: "insurance", name: "LIC policy", provider: "LIC", number: "EXAMPLE 0001", holder: "Example person", nominee: "yes", nomineeName: "Example nominee", date: "", notice: 30, paper: "Steel cupboard, blue folder", contact: "The agent, whose number would be here", documentId: "", notes: "" } },
+    { ...base, id: "e2", kind: "bank", data: { bank: "Example Bank", holder: "Example person", number: "0000 0000 0000", ifsc: "EXMP0000000", accountType: "Savings", notes: "Pays the electricity bill and the home loan.", nominee: "yes", nomineeName: "Example nominee" } },
+    { ...base, id: "e3", kind: "card", data: { bank: "Example Bank", holder: "EXAMPLE PERSON", number: "0000 0000 0000 0000", expiry: "12/30", cvv: "", notes: "Call the bank to close this card." } },
+  ];
+  if (scope === "family") return family;
+  return [
+    ...family,
+    { ...base, id: "e4", kind: "password", data: { title: "Electricity bill", url: "example.com", username: "example", password: "not-a-real-password", category: "", notes: "" } },
+    { ...base, id: "e5", kind: "secret", data: { title: "Where things are", body: "The locker key is in the study, second drawer." } },
+  ];
+}
 
 export async function openVault(key: string, token: string): Promise<{ items: Item[]; missed: number }> {
   const r = await post<{ userId: string; wrappedKey: string; wrappedIv: string; rows: Row[] }>("/api/emergency/contents", { token });

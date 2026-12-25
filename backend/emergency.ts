@@ -9,8 +9,8 @@ import * as storage from "./storage";
 import { admin } from "./supabaseAdmin";
 
 type Row = {
-  user_id: string; wrapped_key: string; wrapped_iv: string; scope: "family" | "all"; wait_days: number;
-  requested_at: string | null; opened_at: string | null; stopped_at: string | null;
+  user_id: string; wrapped_key: string; wrapped_iv: string; scope: "family" | "all"; wait_days: number; created_at: string;
+  requested_at: string | null; opened_at: string | null; stopped_at: string | null; practised_at?: string | null;
 };
 const DAY = 86_400_000;
 const KINDS = { family: ["record", "bank", "card", "zk_document"], all: ["record", "bank", "card", "zk_document", "password", "secret", "totp", "statement"] };
@@ -118,6 +118,40 @@ export async function askToOpen(req: Request, res: Response) {
     await log(row.user_id, "emergency_request");
   }
   res.json(state(now));
+}
+
+/** Proves that the sheet works and that its warning arrives. It hands out nothing, not even the locked key. */
+export async function practise(req: Request, res: Response) {
+  const row = await find(req, res);
+  if (!row) return;
+  if (state(row).state !== "ready") return void res.json(state(row));
+  const before = row.practised_at ?? null;
+  // One email a day is enough, however often they practise
+  if (before && Date.parse(before) > Math.max(Date.now() - DAY, Date.parse(row.created_at))) return void res.json(state(row));
+  const practised_at = new Date().toISOString();
+  const mark = (value: string | null, from: string | null) => {
+    const change = table().update({ practised_at: value }).eq("user_id", row.user_id);
+    return (from ? change.eq("practised_at", from) : change.is("practised_at", null)).select("user_id");
+  };
+  const { data, error } = await mark(practised_at, before);
+  if (error) throw new Error(error.message);
+  if (data?.length) {
+    try {
+      await sendMail(notice(await ownerEmail(row.user_id), "Your family practised with your emergency sheet", [
+        "Someone typed the key on your emergency sheet and chose to practise. The sheet works, and this email shows that our warnings reach you.",
+        "Nothing was opened and no wait was started. They saw made-up examples only.",
+        "If nobody you know did this, someone else has your sheet. Sign in and cancel it.",
+      ], ["Open Kryptes", `${site()}/dashboard/family`]));
+    } catch (e) {
+      // The real thing would fail here too, so this was not a passed practice
+      console.error("[emergency email]", (e as Error).message);
+      const undo = await mark(before, practised_at);
+      if (undo.error) throw new Error(undo.error.message);
+      return void res.status(502).json({ error: "The sheet is right, but we could not email the owner. Try the practice again in a few minutes." });
+    }
+    await log(row.user_id, "emergency_practice");
+  }
+  res.json(state(row));
 }
 
 export async function sheetContents(req: Request, res: Response) {

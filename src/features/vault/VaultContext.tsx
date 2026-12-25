@@ -118,8 +118,8 @@ function useVaultState(userId: string) {
   }, [status, userId, reload]);
 
   const loadEmergency = useCallback(async () => {
-    const { data, error } = await supabase.from("emergency_access").select("scope, wait_days, created_at, requested_at, opened_at, stopped_at").eq("user_id", userId).maybeSingle();
-    if (error) return setEmergencyError(error.code === "PGRST205" || error.code === "42P01" ? "The database is missing the emergency_access table. Run migration 009 in Supabase." : `Emergency access could not be checked: ${error.message}`);
+    const { data, error } = await supabase.from("emergency_access").select("scope, wait_days, created_at, requested_at, opened_at, stopped_at, practised_at").eq("user_id", userId).maybeSingle();
+    if (error) return setEmergencyError(error.code === "PGRST205" || error.code === "42P01" ? "The database is missing the emergency_access table. Run migration 009 in Supabase." : error.code === "42703" ? "The database is missing a column. Run migration 014 in Supabase." : `Emergency access could not be checked: ${error.message}`);
     setEmergencyError("");
     setEmergency(data as Emergency | null);
   }, [userId]);

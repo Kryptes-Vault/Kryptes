@@ -7,7 +7,7 @@ import {
 } from "../lib/family";
 import { type Item, logAction, type RecordData, type RecordType } from "../lib/items";
 import { save } from "../lib/transfer";
-import { EmergencyPanel } from "../Emergency";
+import { EmergencyPanel, PracticeDue } from "../Emergency";
 import { ShareModal } from "../Share";
 import { Area, Button, Confirm, Empty, Field, Form, Head, IconButton, Line, Modal, Pick, useJob } from "../ui";
 import { useItems, useVault } from "../VaultContext";
@@ -188,6 +188,7 @@ export default function Family() {
         What your family has, where the papers are and who the nominee is. Encrypted on this device before it is saved.
       </Head>
       <div className="grid gap-6">
+        <PracticeDue />
         {found.length > 0 && <Findings found={found} onAdd={(f) => setDoing({ act: "add", start: fromFinding(f) })} />}
         {alerts.length > 0 && <Attention alerts={alerts} onOpen={(item) => setDoing(item.kind === "record" ? { act: "edit", item } : { act: "update", item })} />}
         {!records.length && (

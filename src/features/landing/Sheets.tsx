@@ -437,6 +437,7 @@ export function FamilySheet() {
             </li>
           ))}
         </ol>
+        <p className="border-t px-4 py-4 text-sm leading-relaxed"><b>They can practise first.</b> With the sheet in hand, your family goes through every step with made-up examples. Nothing private opens, and you get an email that the sheet works.</p>
       </div>
     </Sheet>
   );

@@ -11,6 +11,7 @@ import "@fontsource-variable/martian-mono/wdth.css";
 import "@/features/landing/landing.css";
 import { EmergencyBanner } from "./Emergency";
 import { Gate, SecondStepGate } from "./Gate";
+import { practiceDue } from "./lib/emergency";
 import { attention, urgent } from "./lib/family";
 import { IconButton, Modal, Problem } from "./ui";
 import { useVault, VaultProvider } from "./VaultContext";
@@ -54,7 +55,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
   const vault = useVault();
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
-  const alerts = useMemo(() => urgent(attention(vault.items)), [vault.items]);
+  const alerts = useMemo(() => urgent(attention(vault.items)), [vault.items]) + (practiceDue(vault.emergency) ? 1 : 0);
   const lock = (
     <button type="button" onClick={vault.lock} className="btn btn-sm btn-line"><Lock className="h-4 w-4" /> Lock</button>
   );
