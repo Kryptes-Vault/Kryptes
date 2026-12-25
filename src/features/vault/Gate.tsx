@@ -2,6 +2,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Fingerprint, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { weakness } from "./lib/health";
 import { savedPasskey } from "./lib/passkey";
 import { save } from "./lib/transfer";
 import { Button, copySecret, Field, Form, Problem, SecretField, useJob } from "./ui";
@@ -38,6 +39,8 @@ export const MIN_MASTER = 12;
 export function newPasswordProblem(password: string, again: string) {
   if (password.length < MIN_MASTER) return `Use at least ${MIN_MASTER} characters. A few unrelated words work well.`;
   if (new Set(password).size < 6) return "Use more varied characters.";
+  const easy = weakness(password);
+  if (easy) return `${easy} A few unrelated words work well.`;
   if (password !== again) return "The two passwords do not match.";
   return "";
 }

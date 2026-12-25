@@ -15,6 +15,7 @@ Everything in the vault is encrypted in your browser before it is saved. The dat
 | Area | What it does |
 |------|--------------|
 | **Passwords and notes** | Search, categories, generator, copy with a clipboard that clears itself, one-time share links |
+| **Password check** | Shows weak and reused passwords on the device. On request, checks for known leaks with [Have I Been Pwned](https://haveibeenpwned.com/Passwords), sending only the first 5 characters of each SHA-1 hash |
 | **Documents** | PDF, PNG, JPG and WebP files up to 25 MB, each with its own key. Folders, preview, download as PDF, Word or picture |
 | **Cards and banks** | Card number check, masked details, one-time share links |
 | **Finance** | Reads PDF (also password-protected) and CSV bank statements on the device. Totals, categories that learn, monthly comparison |

@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, Rot
 import { cn } from "@/lib/utils";
 import { watchCover } from "@/features/vault/lib/cover";
 import { findRecords, titleOf } from "@/features/vault/lib/family";
+import { healthOf, listed } from "@/features/vault/lib/health";
 import type { Item } from "@/features/vault/lib/items";
 import { lock, totp, unlock, type Locked } from "./demoCrypto";
 import { Scene3D } from "./three/Scene3D";
@@ -11,7 +12,7 @@ import { Head, Num, Panel, Sheet } from "./sheet";
 /* ------------------------------------------------------------ S-01 */
 
 const AREAS = [
-  { area: "Passwords", keep: "Logins for every site and app", does: "Save, generate and copy them" },
+  { area: "Passwords", keep: "Logins for every site and app", does: "Save, generate and copy them, and see which to change" },
   { area: "Documents", keep: "PDF, PNG, JPG and WebP files", does: "Search, preview, convert and download them" },
   { area: "Cards and banks", keep: "Debit and credit cards, bank accounts", does: "Look one up, hidden until you ask" },
   { area: "Finance", keep: "Bank statements", does: "See what came in and where it went" },
@@ -118,6 +119,36 @@ function TryLock() {
   );
 }
 
+const SAMPLES = ([["Email", "sunshine@123"], ["Food app", "Priya1994"], ["Shopping", "Priya1994"], ["Bank", "river-lamp-cotton-9"]] as const).map(
+  ([title, password]): Item<"password"> => ({ id: title, kind: "password", createdAt: "", updatedAt: "", data: { title, password, url: "", username: "", category: "", notes: "" } }),
+);
+/** The vault's own check, on made-up passwords. */
+const CHECKED = healthOf(SAMPLES);
+
+function CheckPanel() {
+  return (
+    <div data-sheet="white" className="mt-6 border">
+      <h3 className="caps border-b px-4 py-3 text-muted-foreground">Password check, with made-up passwords</h3>
+      <ul>
+        {SAMPLES.map(({ id, data }) => {
+          const h = CHECKED.get(id);
+          return (
+            <li key={id} className="grid gap-x-4 gap-y-1 border-b px-4 py-3.5 text-[15px] sm:grid-cols-[7rem_13rem_1fr] sm:items-center">
+              <span className="font-semibold">{id}</span>
+              <span className="mono break-all text-[13px]">{data.password}</span>
+              <span className="flex items-start gap-2">
+                {h ? <X aria-hidden className="tint mt-0.5 h-4 w-4 shrink-0" /> : <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+                {h ? [h.weak, h.reused.length ? `Also used for ${listed(h.reused)}.` : ""].filter(Boolean).join(" ") : "Nothing to change."}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="px-4 py-4 text-sm leading-relaxed text-muted-foreground">Kryptes shows which passwords are weak or used twice, on your device. If you ask, it also checks them against known leaks, without sending a password to anyone.</p>
+    </div>
+  );
+}
+
 export function PasswordsSheet() {
   return (
     <Sheet id="passwords" tone="orange" title="Passwords">
@@ -134,6 +165,7 @@ export function PasswordsSheet() {
         ))}
       </ol>
       <TryLock />
+      <CheckPanel />
     </Sheet>
   );
 }

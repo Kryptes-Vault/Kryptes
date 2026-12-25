@@ -4,7 +4,7 @@ import type { Every, Source } from "./family";
 import { ITEM_VERSION, openText, seal } from "./crypto";
 import type { OtpEntry } from "./totp";
 
-export type PasswordData = { title: string; url: string; username: string; password: string; category: string; notes: string };
+export type PasswordData = { title: string; url: string; username: string; password: string; category: string; notes: string; /** The person said the warnings about this password are not needed. */ fine?: true };
 export type NoteData = { title: string; body: string };
 export type CardData = { bank: string; holder: string; number: string; expiry: string; cvv: string; notes: string };
 /** Missing means nobody has checked yet. */
@@ -22,7 +22,7 @@ export type RecordData = {
   /** For insurance: the premium in paise, how often it is due, and the last time it was paid outside the saved statements. */
   premium?: number; every?: Every | "once"; paid?: string;
 };
-export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string>; ignored: Source[] };
+export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string>; ignored: Source[]; /** What the leak check found, by a short mark of each password. */ leaks?: { on: string; times: Record<string, number> } };
 
 type Kinds = {
   password: PasswordData;

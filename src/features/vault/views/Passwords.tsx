@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Pencil, Plus, Search, Share2, Trash2, Wand2 } from "lucide-react";
+import { toast } from "sonner";
 import { generatePassword, type PasswordOptions } from "../lib/crypto";
+import { alsoUsedFor, has, healthOf, listed, type Problem, weaknessOf } from "../lib/health";
 import { type Item, logAction, type NoteData, type PasswordData } from "../lib/items";
 import { ShareModal } from "../Share";
 import { Area, Button, Confirm, Empty, Field, Form, Head, IconButton, Line, Mark, Modal, Pick, SecretField, Tabs, useJob } from "../ui";
 import { useItems, useVault } from "../VaultContext";
+import { PasswordCheck, Warnings } from "./PasswordCheck";
 
 /** Only web addresses become links, so a saved "javascript:" value can never run. */
 export const webLink = (url: string) => {
@@ -58,13 +61,19 @@ function PasswordForm({ item, onClose }: { item?: Item<"password">; onClose: () 
   const job = useJob();
   const [d, setD] = useState(item?.data ?? BLANK);
   const [making, setMaking] = useState<"fill" | "ask" | null>(null);
+  const others = useItems("password");
   const set = (k: keyof PasswordData) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
+  const same = alsoUsedFor(d, others.filter((o) => o.id !== item?.id).map((o) => o.data));
+  const hint = [weaknessOf(d), same.length ? `Also used for ${listed(same)}.` : ""].filter(Boolean).join(" ");
   return (
     <Modal title={item ? "Edit password" : "Add a password"} onClose={onClose} guard>
       <Form
         submit="Save" busy={job.busy} error={job.error} onCancel={onClose}
         onSubmit={async () => {
-          if (await job.run(() => (item ? vault.update(item, d) : vault.add("password", d)), "Saved.")) onClose();
+          // "It is fine" was said about the old password, not the new one
+          const { fine, ...rest } = d;
+          const data = fine && d.password === item?.data.password ? d : rest;
+          if (await job.run(() => (item ? vault.update(item, data) : vault.add("password", data)), "Saved.")) onClose();
         }}
       >
         <Field label="Name" required autoFocus placeholder="Gmail" value={d.title} onChange={set("title")} />
@@ -72,6 +81,10 @@ function PasswordForm({ item, onClose }: { item?: Item<"password">; onClose: () 
         <Field label="Username or email" value={d.username} onChange={set("username")} />
         <div className="grid gap-2">
           <SecretField label="Password" required autoComplete="new-password" value={d.password} onChange={set("password")} />
+          <p aria-live="polite" className="text-[13px] font-medium leading-snug empty:hidden">{hint}</p>
+          {d.fine && hint && (
+            <button type="button" onClick={() => setD(({ fine: _, ...rest }) => rest)} className="justify-self-start text-sm font-medium tint underline-offset-4 hover:underline">Warnings are off for this one. Turn them on</button>
+          )}
           {making ? (
             <Generator onUse={(password) => (setD({ ...d, password }), setMaking(null))} onMake={making === "fill" ? (password) => setD((now) => ({ ...now, password })) : undefined} />
           ) : (
@@ -116,20 +129,32 @@ export default function Passwords() {
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [doing, setDoing] = useState<Doing>(null);
+  const [picked, setPicked] = useState<Problem | null>(null);
+  const health = useMemo(() => healthOf(passwords, vault.prefs.leaks), [passwords, vault.prefs.leaks]);
+  // Once the last one is fixed, the whole list comes back
+  const problem = picked && [...health.values()].some((h) => has(h, picked)) ? picked : null;
   const close = () => setDoing(null);
 
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
       passwords
-        .filter(({ data: d }) => (category === "All" || d.category === category) && [d.title, d.url, d.username].some((v) => v.toLowerCase().includes(q)))
+        .filter(({ id, data: d }) => (!problem || has(health.get(id), problem)) && (category === "All" || d.category === category) && [d.title, d.url, d.username].some((v) => v.toLowerCase().includes(q)))
         .sort((a, b) => a.data.title.localeCompare(b.data.title)),
-    [passwords, category, q],
+    [passwords, category, q, health, problem],
   );
   const shownNotes = notes.filter((n) => n.data.title.toLowerCase().includes(q));
   const used = useMemo(() => new Set(passwords.map((p) => p.data.category)), [passwords]);
   const log = (action: "reveal" | "copy", item: Item) => () => void logAction(vault.userId, action, item.kind, item.id);
 
+  const fine = async (item: Item<"password">) => {
+    try {
+      await vault.update(item, { ...item.data, fine: true });
+      toast.success(`No more warnings about ${item.data.title}. A leak will still show.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const buttons = (item: Item<"password"> | Item<"secret">) => (
     <div className="-mr-2 flex">
       <IconButton label={`Share ${item.data.title}`} onClick={() => setDoing({ act: "share", item })}><Share2 className="h-4 w-4" /></IconButton>
@@ -146,6 +171,7 @@ export default function Passwords() {
       <Head title="Passwords" action={add}>Names, addresses, usernames and passwords are all encrypted before they leave this device.</Head>
       <Tabs label="Kind" value={tab} onChange={setTab} options={[["passwords", "Passwords", passwords.length], ["notes", "Secure notes", notes.length]]} />
 
+      {tab === "passwords" && passwords.length > 0 && <PasswordCheck passwords={passwords} health={health} filter={problem} onFilter={setPicked} />}
       {(tab === "passwords" ? passwords.length : notes.length) > 0 && (
         <div className="mb-5 flex flex-wrap gap-3">
           <div className="relative min-w-52 flex-1">
@@ -188,6 +214,7 @@ export default function Passwords() {
                   </div>
                   <Line label="Username" value={item.data.username} onCopy={log("copy", item)} />
                   <Line label="Password" secret value={item.data.password} onReveal={log("reveal", item)} onCopy={log("copy", item)} />
+                  {health.has(item.id) && <Warnings health={health.get(item.id)!} title={item.data.title} onFine={() => void fine(item)} />}
                   {item.data.notes && <p className="mt-2 whitespace-pre-wrap break-words border-t pt-2 text-sm text-muted-foreground">{item.data.notes}</p>}
                 </li>
               );

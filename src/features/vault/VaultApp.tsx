@@ -14,6 +14,8 @@ import { EmergencyBanner } from "./Emergency";
 import { Gate, SecondStepGate } from "./Gate";
 import { practiceDue } from "./lib/emergency";
 import { attention, urgent } from "./lib/attention";
+import { healthOf } from "./lib/health";
+import { ofKind } from "./lib/items";
 import { IconButton, Modal, Problem } from "./ui";
 import { useVault, VaultProvider } from "./VaultContext";
 import Activity from "./views/Activity";
@@ -37,14 +39,14 @@ const VIEWS: [string, string, LucideIcon][] = [
   ["settings", "Settings", Cog],
 ];
 
-function Links({ view, alerts, onGo }: { view: string; alerts: number; onGo?: () => void }) {
+function Links({ view, alerts, onGo }: { view: string; alerts: Record<string, number>; onGo?: () => void }) {
   return (
     <ul className="grid gap-1">
       {VIEWS.map(([id, label, Icon]) => (
         <li key={id}>
           <Link to={`/dashboard/${id}`} onClick={onGo} aria-current={view === id ? "page" : undefined} className={cn("flex min-h-11 items-center gap-3 px-3 text-[15px] font-medium", view === id ? "bg-[hsl(var(--btn))] text-[hsl(var(--btn-ink))]" : "hover:bg-accent")}>
             <Icon aria-hidden className="h-[18px] w-[18px]" /> {label}
-            {id === "family" && alerts > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full border border-current px-1 text-xs font-bold tabular-nums">{alerts}<span className="sr-only"> need attention</span></span>}
+            {alerts[id] > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full border border-current px-1 text-xs font-bold tabular-nums">{alerts[id]}<span className="sr-only"> need attention</span></span>}
           </Link>
         </li>
       ))}
@@ -56,7 +58,11 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
   const vault = useVault();
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
-  const alerts = useMemo(() => urgent(attention(vault.items)), [vault.items]) + (practiceDue(vault.emergency) ? 1 : 0);
+  const family = useMemo(() => urgent(attention(vault.items)), [vault.items]) + (practiceDue(vault.emergency) ? 1 : 0);
+  // Only leaked ones count here. A weak or reused password is worth changing, not worth a warning on every page
+  const leaked = useMemo(() => [...healthOf(ofKind(vault.items, "password"), vault.prefs.leaks).values()].filter((h) => h.leaked).length, [vault.items, vault.prefs.leaks]);
+  const alerts = { family, passwords: leaked };
+  const total = family + leaked;
   const lock = (
     <button type="button" onClick={vault.lock} className="btn btn-sm btn-line"><Lock className="h-4 w-4" /> Lock</button>
   );
@@ -75,7 +81,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
         <Link to="/" className="text-lg font-extrabold [font-stretch:115%]">Kryptes</Link>
         <div className="flex items-center gap-1">
           {lock}
-          <IconButton label={alerts ? `Menu, ${alerts} need attention` : "Menu"} className="relative h-11 w-11 !text-white hover:!text-white" onClick={() => setMenu(true)}><Menu className="h-5 w-5" />{alerts > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-white" />}</IconButton>
+          <IconButton label={total ? `Menu, ${total} need attention` : "Menu"} className="relative h-11 w-11 !text-white hover:!text-white" onClick={() => setMenu(true)}><Menu className="h-5 w-5" />{total > 0 && <span aria-hidden className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-white" />}</IconButton>
         </div>
       </header>
       <main id="main" data-sheet="white" className="min-h-[calc(100dvh-3.5rem)] min-w-0 px-4 py-6 sm:px-8 lg:min-h-dvh lg:py-9">
