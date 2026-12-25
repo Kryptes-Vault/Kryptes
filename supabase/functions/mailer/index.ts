@@ -8,15 +8,16 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import nodemailer from "npm:nodemailer@11.1.0";
-import { type HookPayload, mailBroken, type Message, messagesFor, newAccount } from "./authEmails.ts";
+import { type HookPayload, mailBroken, mailFixed, type Message, messagesFor, newAccount, trialWarning } from "./authEmails.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
-type Job = { id: string; user_id: string | null } & ({ kind: "new_account" | "check" } | { kind: "message"; message: Message } | { kind: "auth"; message: HookPayload });
+type Job = { id: string; user_id: string | null } & ({ kind: "new_account" | "check" | "test" } | { kind: "message"; message: Message } | { kind: "auth"; message: HookPayload });
 
 const env = (name: string) => Deno.env.get(name)?.trim() || "";
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 160);
-const now = () => `${new Date().toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" })} (India time)`;
+const at = (d: Date) => `${d.toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" })} (India time)`;
+const now = () => at(new Date());
 const background = (p: Promise<unknown>) => {
   const safe = p.catch((e) => console.error("[mail]", text(e)));
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(safe);
@@ -48,24 +49,77 @@ async function viaResend(m: Message) {
   if (!res.ok) throw new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 120)}`);
 }
 
-/** Tells the owner once a day at most, and through Resend, because Gmail is what broke. */
-async function warnOwner(cause: unknown) {
+type MailError = { code?: string; response?: string };
+const refused = (e: unknown) => (e as MailError).code === "EAUTH";
+/** One address that does not exist is not Gmail's fault. A sending limit comes with the same code, so the answer is read too. */
+const badAddress = (e: unknown) => {
+  const { code, response } = e as MailError;
+  return code === "EENVELOPE" && (!response || /\b5\.1\.\d/.test(response));
+};
+
+/** To the owner, through Resend. Whether it worked is kept, so the app can show it. */
+async function throughBackup(m: Message) {
+  const save = (backup_error: string | null) => db().from("mail_health").update({ backup_error, ...(backup_error ? {} : { backup_at: new Date().toISOString() }) }).eq("one", true);
+  try {
+    await viaResend(m);
+  } catch (e) {
+    await save(text(e));
+    throw e;
+  }
+  await save(null);
+}
+
+/** Remembers that Gmail failed, and tells the owner once a day at most. Through Resend, because Gmail is what broke. */
+async function gmailFailed(cause: unknown) {
   console.error("[gmail]", text(cause));
-  if (!env("RESEND_API_KEY")) return;
-  const { data: to, error } = await db().rpc("claim_mail_alert");
+  const client = db();
+  const backup = !!env("RESEND_API_KEY");
+  const { error: unsaved } = await client.rpc("mail_result", { works: false, why: text(cause), no_password: refused(cause), has_backup: backup });
+  if (unsaved) console.error("[mail]", unsaved.message);
+  if (!backup) return;
+  const { data: to, error } = await client.rpc("claim_mail_alert");
   if (error) throw new Error(error.message);
-  if (to) await viaResend(mailBroken(to, { reason: text(cause), when: now(), refused: (cause as { code?: string }).code === "EAUTH" }));
+  if (!to) return;
+  try {
+    await throughBackup(mailBroken(to, { reason: text(cause), when: now(), refused: refused(cause) }));
+  } catch (e) {
+    // It did not get out, so the next failure may try again
+    await client.from("mail_jobs").delete().eq("kind", "alert").gt("created_at", new Date(Date.now() - 60_000).toISOString());
+    throw e;
+  }
+}
+
+/** Remembers that Gmail works, and says so if it was broken before. */
+async function gmailWorked() {
+  const client = db();
+  const { data: since, error } = await client.rpc("mail_result", { works: true, why: null, no_password: false, has_backup: !!env("RESEND_API_KEY") });
+  if (error) throw new Error(error.message);
+  if (!since) return;
+  const { data: owner } = await client.rpc("mail_owner");
+  if (owner) await (await gmail()).sendMail(mailFixed(owner, { from: at(new Date(since)), until: now() }));
+}
+
+async function viaGmail(m: Message) {
+  const transport = await gmail();
+  try {
+    await transport.sendMail(m);
+  } catch (e) {
+    // A dropped connection is often gone a moment later
+    if (!["ECONNECTION", "ESOCKET", "EDNS"].includes((e as MailError).code ?? "")) throw e;
+    await transport.sendMail(m);
+  }
 }
 
 async function send(m: Message) {
   try {
-    await (await gmail()).sendMail(m);
+    await viaGmail(m);
   } catch (e) {
-    background(warnOwner(e));
-    // A refused address is not Gmail's fault, and Resend would refuse it too
-    if (!env("RESEND_API_KEY") || (e as { code?: string }).code === "EENVELOPE") throw e;
-    await viaResend(m);
+    if (badAddress(e)) throw e;
+    background(gmailFailed(e));
+    if (!env("RESEND_API_KEY")) throw e;
+    return viaResend(m);
   }
+  background(gmailWorked());
 }
 
 const HOW: Record<string, string> = { email: "Email and password", google: "Google", azure: "Microsoft", twitter: "X", x: "X", linkedin_oidc: "LinkedIn" };
@@ -81,7 +135,12 @@ async function runJob(id: string) {
     if (job.kind === "auth") await Promise.all(messagesFor(job.message, env("SUPABASE_URL")).map(send));
     if (job.kind === "check") {
       const works = async () => void (await (await gmail()).verify());
-      await works().catch(works).catch(warnOwner);
+      await works().catch(works).then(gmailWorked, gmailFailed);
+    }
+    if (job.kind === "test") {
+      const { data: owner } = await client.rpc("mail_owner");
+      if (!owner) throw new Error("owner_email is not set in the Vault");
+      await throughBackup(trialWarning(owner));
     }
     if (job.kind === "new_account") {
       const [{ data: owner }, { data: found, error: missing }, { count }] = await Promise.all([

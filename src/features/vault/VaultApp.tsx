@@ -14,6 +14,7 @@ import { EmergencyBanner } from "./Emergency";
 import { Gate, SecondStepGate } from "./Gate";
 import { practiceDue } from "./lib/emergency";
 import { attention, urgent } from "./lib/attention";
+import { MailBanner } from "./OwnerMail";
 import { healthOf } from "./lib/health";
 import { ofKind } from "./lib/items";
 import { IconButton, Modal, Problem } from "./ui";
@@ -87,6 +88,7 @@ function Shell({ view, onSignOut }: { view: string; onSignOut: () => void }) {
       <main id="main" data-sheet="white" className="min-h-[calc(100dvh-3.5rem)] min-w-0 px-4 py-6 sm:px-8 lg:min-h-dvh lg:py-9">
         <div className="mx-auto max-w-6xl">
           <EmergencyBanner />
+          <MailBanner />
           {vault.error && <div className="mb-5"><Problem>{vault.error}</Problem></div>}
           {!vault.ready && !vault.error ? (
             <p role="status" className="py-20 text-center text-sm text-muted-foreground">Opening your vault on this device…</p>

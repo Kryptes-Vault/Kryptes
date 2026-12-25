@@ -4,7 +4,7 @@ Do these in order. The web app needs the database change first.
 
 ## 1. Supabase
 
-1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `014` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
+1. Back up the database, then run the files in `supabase/migrations/` that you have not run yet, in order. Files `008` to `015` can be run twice safely. On a new project, run all of them once. `010_explicit_grants.sql` is needed there, because some new projects do not open tables to the app, and `011_only_needed_rights.sql` closes what others open too widely.
 2. **Authentication, URL Configuration**: set the site URL and add these redirect URLs for each address you use:
    - `https://YOUR_SITE/auth/callback`
    - `https://YOUR_SITE/auth/reset`
@@ -15,13 +15,17 @@ Do these in order. The web app needs the database change first.
    - Deploy it with JWT verification off. It checks each call itself.
    - Under **Edge Functions, Secrets**, set `GMAIL_APP_PASSWORD`.
    - Under **Authentication, Hooks**, turn on **Send Email**, type **Postgres**, schema `public`, function `send_email_hook`.
-   - Optional: `RESEND_API_KEY`, so the owner is warned when Gmail stops working. Open the Resend account with the owner address: without a domain, Resend can only email that address. With a domain verified there, set `RESEND_FROM` (`Kryptes <hello@YOUR_DOMAIN>`) and it backs up every email.
+   - Optional: `RESEND_API_KEY`, so the owner is also warned by email when Gmail stops working. Open the Resend account with the owner address: without a domain, Resend can only email that address. With a domain verified there, set `RESEND_FROM` (`Kryptes <hello@YOUR_DOMAIN>`) and it backs up every email.
    - Under **Authentication, Emails**, turn on the security notifications you want.
    - Once, in the SQL Editor, the addresses it needs:
      ```sql
      select vault.create_secret('https://YOUR_PROJECT.supabase.co', 'project_url');
      select vault.create_secret('you@example.com', 'owner_email');
      select vault.create_secret('SENDER@gmail.com', 'sender_email');
+     ```
+   - Also once, after you have signed up in the app yourself, say which account is yours. It then shows a warning in the vault when Gmail stops working, and the state of the emails under Settings, Account:
+     ```sql
+     insert into public.site_owners select id from auth.users where email = 'YOUR_ACCOUNT@example.com' on conflict do nothing;
      ```
 
 ## 2. Cloudflare R2

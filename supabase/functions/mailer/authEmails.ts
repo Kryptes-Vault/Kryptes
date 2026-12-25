@@ -123,3 +123,14 @@ export const mailBroken = (to: string, a: { reason: string; when: string; refuse
       : ["Kryptes could not send through Gmail. If the reason below mentions a limit, it clears by itself within a day.", "This email came through the backup sender."],
     facts: [["First seen", a.when], ["Reason", a.reason]], link: a.refused ? ["Open app passwords", "https://myaccount.google.com/apppasswords"] : undefined, end: "",
   });
+
+export const mailFixed = (to: string, a: { from: string; until: string }) =>
+  sheet(to, "Kryptes can send email again", {
+    tag: "Owner", title: "Gmail works again", lines: ["There is nothing to do.", "Codes for signing up and resetting a password may not have reached people in between. They can ask for a new one."],
+    facts: [["Broken since", a.from], ["Working again", a.until]], end: "",
+  });
+
+export const trialWarning = (to: string) =>
+  sheet(to, "Test: Kryptes can warn you when Gmail stops working", {
+    tag: "Owner", title: "This is only a test", lines: ["Gmail is not broken. You asked for this email to see that warnings reach you.", "A real one says what went wrong and what to do.", "If this landed in spam, mark it as not spam."], end: "",
+  });

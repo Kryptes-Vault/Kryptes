@@ -11,6 +11,7 @@ import { forgetPasskey, passkeysPossible, savedPasskey } from "../lib/passkey";
 import { makeBackup, passwordCsv, readBackup, readPasswordCsv, save } from "../lib/transfer";
 import { createLink, LinkReady, type Shared } from "../Share";
 import { Button, Confirm, Field, Form, Head, IconButton, Modal, openFile, Pick, SecretField, Tabs, useJob } from "../ui";
+import { MailRow } from "../OwnerMail";
 import { LOCK_CHOICES, useVault } from "../VaultContext";
 
 function Row({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -104,6 +105,7 @@ function Account({ onSignOut }: { onSignOut: () => void }) {
         <Row title="Empty the vault" action={<Button tone="danger" onClick={() => setDoing("erase")}>Empty vault</Button>}>Deletes every item and file, and your master password. Your account stays.</Row>
         <Row title="Close the account" action={<Button tone="danger" onClick={() => setDoing("close")}>Close account</Button>}>Deletes your vault and your account for good.</Row>
       </div>
+      <MailRow />
       {doing === "login" && <ChangeLogin onClose={() => setDoing(null)} />}
       {(doing === "erase" || doing === "close") && (
         <WithPassword
