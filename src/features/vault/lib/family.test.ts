@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { attention, calendar, cardEnds, datesOf, describe as say, findRecords, newFindings, recordFields, sourceOf, titleOf, today, urgent } from "./family";
+import { attention, datesOf, urgent } from "./attention";
+import { calendar, cardEnds, describe as say, findRecords, newFindings, recordFields, sourceOf, titleOf, today } from "./family";
 import type { Item, RecordData, Txn } from "./items";
 
 const t = (date: string, text: string, rupees: number): Txn => ({ date, text, amount: rupees * 100, category: "Other" });

@@ -3,6 +3,7 @@ import { FileUp, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { watchCover } from "../lib/cover";
 import { findRecords, newFindings } from "../lib/family";
 import type { Item, Txn } from "../lib/items";
 import { pdfWords, PdfPasswordNeeded } from "../lib/pdf";
@@ -231,6 +232,7 @@ export default function Finance() {
   const months = useMemo(() => byMonth(txns), [txns]);
   const records = useItems("record");
   const found = useMemo(() => newFindings(findRecords(txns), records.map((r) => r.data), vault.prefs.ignored).length, [txns, records, vault.prefs.ignored]);
+  const unpaid = useMemo(() => watchCover(vault.items).filter((c) => c.state === "unpaid" || c.state === "returned"), [vault.items]);
   const month = months.find((m) => m.month === chosen) ?? months.at(-1);
   const add = <Button onClick={() => setAdding(true)}><FileUp className="h-4 w-4" /> Add statement</Button>;
 
@@ -241,6 +243,12 @@ export default function Finance() {
         <Empty title="No statements yet" action={add}>Add a CSV or PDF statement from your bank to see where your money goes each month.</Empty>
       ) : (
         <>
+          {unpaid.length > 0 && (
+            <p role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-red-700 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+              {unpaid.length === 1 ? `No payment was found for ${unpaid[0].item.data.name}.` : `No payment was found for ${unpaid.length} policies.`}
+              <Link to="/dashboard/family" className="btn btn-sm btn-line">See Cover watch</Link>
+            </p>
+          )}
           {found > 0 && (
             <p data-sheet="orange" className="mb-5 flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-sm">
               {found === 1 ? "1 policy, loan or saving" : `${found} policies, loans or savings`} found in your statements.

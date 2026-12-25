@@ -68,5 +68,6 @@ If you use another server address, or a custom Supabase domain, change it in `ve
 
 - `https://YOUR_SERVER/health` answers with `"status":"up"` and `"storage":true` and `"email":"supabase"`.
 - Sign up, set a master password, add a password, upload a document, open a one-time link in a private window.
+- In Family file, add a policy with its premium. Cover watch above it says when it was last paid and when the next one is expected.
 - In Family file, set up emergency access and check that the email arrives. Then open `/emergency`, type the key and practise: a second email arrives and nothing opens. Type it again, ask to open, and stop it from the vault.
 - Sign in with an account that has old data. Its passwords, cards and documents move into the new vault when it is set up.

@@ -1,5 +1,5 @@
-/** The family file: finding policies, loans and savings in saved statements, and working out what needs attention. All on this device. */
-import type { Item, RecordData, RecordType, Txn } from "./items";
+/** The family file: finding policies, loans and savings in saved statements, and the dates that matter. All on this device. */
+import type { RecordData, RecordType, Txn } from "./items";
 import { payeeWords, rupees } from "./statements";
 
 /** `date` names the one date worth a reminder. `nominee` marks what a family can only claim smoothly with a nominee on it. */
@@ -87,10 +87,10 @@ const nameIn = (text: string) =>
 export type Every = "month" | "quarter" | "half-year" | "year" | "";
 export type Found = { type: RecordType; provider: string; amount: number; times: number; last: string; every: Every; incoming: boolean };
 
-const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
-const near = (a: number, b: number) => Math.abs(a - b) <= 0.1 * Math.max(a, b);
+export const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+export const near = (a: number, b: number) => Math.abs(a - b) <= 0.1 * Math.max(a, b);
 
-function rhythm(dates: string[]): Every {
+export function rhythm(dates: string[]): Every {
   const days = [...new Set(dates)].sort().map(day);
   const gaps = days.slice(1).map((d, i) => d - days[i]).sort((a, b) => a - b);
   const gap = gaps[gaps.length >> 1] ?? 0;
@@ -113,14 +113,58 @@ function apart(txns: Txn[], type: RecordType): Txn[][] {
   return steady.length ? steady : [txns];
 }
 
-export function findRecords(txns: Txn[]): Found[] {
+const plainText = (text: string) => text.toLowerCase().replace(/[_/|*.:-]+/g, " ").replace(/\s+/g, " ");
+
+/** The insurer as Kryptes names it, from what someone typed: "Lic of India" and "LIC" are one. */
+export function insurerIn(text: string) {
+  const hit = PAID.find(([, re]) => re.test(plainText(text)));
+  return hit?.[0] === "insurance" && hit[2] ? hit[2] : nameIn(text);
+}
+
+/** What a payment is for, or null for everyday spending. */
+export function recognise(t: Txn): { type: RecordType; provider: string } | null {
+  const text = plainText(t.text);
+  if (BOUNCE_FEE.test(text)) return null;
+  const hit = (t.amount < 0 ? PAID : RECEIVED).find(([, re]) => re.test(text));
+  if (!hit) return null;
+  const [type, , brand] = hit;
+  return { type, provider: brand ?? (nameIn(t.text) || UNNAMED[type] || TYPES[type].label) };
+}
+
+const SENT_BACK = /\b(rtn|rtnd|ret|return(ed)?|rev|reversal|reversed|bounced?|unpaid|dishonou?red)\b/;
+/** What banks print when they charge for a failed automatic payment: "NACH RTN CHRG", "ECS RETURN CHARGES", "NACH BOUNCE FEE". */
+const BOUNCE_FEE = /\b(rtn|return|returned|bounced?|dishonou?r)\b.*\b(ch(ar)?ges?|chrgs?|chgs?|chg|fees?|penalty)\b/;
+export const isBounceFee = (t: Txn) => t.amount < 0 && BOUNCE_FEE.test(plainText(t.text));
+
+/** Payments the bank sent back: the same amount returned within 10 days, by name or marked as a return. */
+export function returnedPayments(txns: Txn[]): Map<Txn, string> {
+  const back = new Map<Txn, string>();
+  const credits = txns.filter((t) => t.amount > 0).sort((a, b) => a.date.localeCompare(b.date));
+  if (!credits.length) return back;
+  const paid = txns.filter((t) => t.amount < 0).sort((a, b) => b.date.localeCompare(a.date));
+  for (const c of credits) {
+    const by = recognise({ ...c, amount: -c.amount });
+    const marked = SENT_BACK.test(plainText(c.text));
+    if (!by && !marked) continue;
+    const of = paid.find((p) => {
+      const gap = day(c.date) - day(p.date);
+      if (p.amount !== -c.amount || gap < 0 || gap > 10 || back.has(p)) return false;
+      const what = recognise(p);
+      return !!what && (by ? by.type === what.type && by.provider === what.provider : marked);
+    });
+    if (of) back.set(of, c.date);
+  }
+  return back;
+}
+
+export function findRecords(all: Txn[]): Found[] {
+  const back = returnedPayments(all);
+  const txns = all.filter((t) => !back.has(t));
   const groups = new Map<string, { type: RecordType; provider: string; txns: Txn[] }>();
   for (const t of txns) {
-    const text = t.text.toLowerCase().replace(/[_/|*.:-]+/g, " ").replace(/\s+/g, " ");
-    const hit = (t.amount < 0 ? PAID : RECEIVED).find(([, re]) => re.test(text));
+    const hit = recognise(t);
     if (!hit) continue;
-    const [type, , brand] = hit;
-    const provider = brand ?? (nameIn(t.text) || UNNAMED[type] || TYPES[type].label);
+    const { type, provider } = hit;
     const key = `${type}|${provider}|${t.amount > 0}`;
     const g = groups.get(key) ?? { type, provider, txns: [] };
     g.txns.push(t);
@@ -144,7 +188,8 @@ export const isSource = (s: Source | undefined, f: Found) =>
 
 /** Leaves out what is already in the file and what the person said to ignore. */
 export function newFindings(found: Found[], records: RecordData[], ignored: Source[]) {
-  const known = [...records.flatMap((r) => r.source ?? []), ...ignored];
+  // A premium that changed was confirmed for this policy, so its old and new amounts are both known
+  const known = [...records.flatMap((r) => (r.source ? [r.source, ...(r.premium ? [{ ...r.source, amount: r.premium }] : [])] : [])), ...ignored];
   const seen = new Set<string>();
   return found.filter((f) => {
     if (known.some((s) => isSource(s, f))) return false;
@@ -165,10 +210,7 @@ export const showDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDa
 export const describe = (f: Found) =>
   `${rupees(f.amount)} ${f.incoming ? "received" : "paid"}${f.every ? ` every ${f.every}` : ""}${f.times > 1 ? `, ${f.times} times` : ""}. Last on ${showDate(f.last)}.`;
 
-/* ---------- attention ---------- */
-
-export type Alert = { item: Item<"record"> | Item<"card"> | Item<"bank">; level: "expired" | "soon" | "no-nominee" | "check"; text: string };
-const LEVELS: Alert["level"][] = ["expired", "soon", "no-nominee", "check"];
+/* ---------- dates ---------- */
 
 export function today(now = new Date()) {
   const two = (n: number) => String(n).padStart(2, "0");
@@ -182,45 +224,9 @@ export function cardEnds(expiry: string) {
   return m && +m[1] >= 1 && +m[1] <= 12 ? new Date(Date.UTC(2000 + +m[2], +m[1], 0)).toISOString().slice(0, 10) : "";
 }
 
-const CARD_NOTICE = 30;
-export const needsNominee = (i: Item) => i.kind === "bank" || (i.kind === "record" && !!TYPES[i.data.type].nominee);
-
-export function attention(items: Item[], now = today()): Alert[] {
-  const out: (Alert & { days: number })[] = [];
-  for (const item of items) {
-    if (item.kind !== "record" && item.kind !== "card" && item.kind !== "bank") continue;
-    const date = item.kind === "record" ? item.data.date : item.kind === "card" ? cardEnds(item.data.expiry) : "";
-    if (date) {
-      const days = daysUntil(date, now);
-      const notice = item.kind === "record" ? item.data.notice : CARD_NOTICE;
-      const what = item.kind === "record" ? TYPES[item.data.type].date : "Card expires on";
-      const away = days === 0 ? "today" : days === 1 ? "tomorrow" : days === -1 ? "yesterday" : days > 0 ? `in ${days} days` : `${-days} days ago`;
-      if (days <= notice) out.push({ item, level: days < 0 ? "expired" : "soon", text: `${what} ${showDate(date)}, ${away}`, days });
-    }
-    if (needsNominee(item) && item.kind !== "card") {
-      if (item.data.nominee === "no") out.push({ item, level: "no-nominee", text: "No nominee. Your family may need extra papers to claim it", days: 0 });
-      else if (item.data.nominee !== "yes") out.push({ item, level: "check", text: "Check whether it has a nominee", days: 0 });
-    }
-  }
-  return out.sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.days - b.days).map(({ item, level, text }) => ({ item, level, text }));
-}
-
-/** What the number in the menu counts. An unchecked nominee is a to-do, not a warning. */
-export const urgent = (alerts: Alert[]) => alerts.filter((a) => a.level !== "check").length;
-
 /* ---------- calendar ---------- */
 
-type Dated = { id: string; title: string; date: string; notice: number };
-
-export function datesOf(items: Item[], now = today()): Dated[] {
-  return items
-    .flatMap((i): Dated[] =>
-      i.kind === "record" ? [{ id: i.id, title: `${i.data.name}: ${TYPES[i.data.type].date.toLowerCase()}`, date: i.data.date, notice: i.data.notice }]
-      : i.kind === "card" ? [{ id: i.id, title: `${i.data.bank} card expires`, date: cardEnds(i.data.expiry), notice: CARD_NOTICE }]
-      : [],
-    )
-    .filter((d) => d.date && d.date >= now);
-}
+export type Dated = { id: string; title: string; date: string; notice: number };
 
 /** iCalendar (RFC 5545). The same id each time, so importing again updates an event instead of repeating it. */
 export function calendar(dates: Dated[], now = new Date()): string {
@@ -254,9 +260,11 @@ export function calendar(dates: Dated[], now = new Date()): string {
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
+const premiumText = (d: RecordData) => (d.type === "insurance" && d.premium ? `${rupees(d.premium)}${d.every === "once" ? ", paid once" : d.every ? ` every ${d.every}` : ""}` : "");
+
 export const recordFields = (d: RecordData) =>
   Object.entries({
-    "Company or office": d.provider, Number: d.number, "In the name of": d.holder, Nominee: d.nominee === "yes" ? d.nomineeName || "Yes" : d.nominee === "no" ? "None" : "",
+    "Company or office": d.provider, Number: d.number, "In the name of": d.holder, Premium: premiumText(d), Nominee: d.nominee === "yes" ? d.nomineeName || "Yes" : d.nominee === "no" ? "None" : "",
     [TYPES[d.type].date]: d.date && showDate(d.date), "Original papers": d.paper, "Who to call": d.contact, Notes: d.notes,
   })
     .filter(([, v]) => v)

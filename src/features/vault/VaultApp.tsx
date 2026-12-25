@@ -13,7 +13,7 @@ import "@/features/landing/landing.css";
 import { EmergencyBanner } from "./Emergency";
 import { Gate, SecondStepGate } from "./Gate";
 import { practiceDue } from "./lib/emergency";
-import { attention, urgent } from "./lib/family";
+import { attention, urgent } from "./lib/attention";
 import { IconButton, Modal, Problem } from "./ui";
 import { useVault, VaultProvider } from "./VaultContext";
 import Activity from "./views/Activity";

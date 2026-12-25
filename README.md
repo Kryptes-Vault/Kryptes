@@ -19,6 +19,7 @@ Everything in the vault is encrypted in your browser before it is saved. The dat
 | **Cards and banks** | Card number check, masked details, one-time share links |
 | **Finance** | Reads PDF (also password-protected) and CSV bank statements on the device. Totals, categories that learn, monthly comparison |
 | **Family file** | Finds policies, loans, savings and lockers in saved statements. Keeps their papers, nominees and due dates, with reminders and a calendar file |
+| **Cover watch** | Checks saved statements for each insurance premium and warns when one is missing, was sent back by the bank or changed amount. Runs on the device |
 | **Emergency access** | A printed sheet lets the family open the chosen part of the vault, read only, after a wait of 3 to 30 days. The owner is emailed and can stop it. The family can practise first, with made-up examples |
 | **2FA codes** | Real TOTP codes from a QR picture, camera, setup key or a Google Authenticator export |
 | **Activity** | What was added, shown, copied, shared or deleted, from any device |

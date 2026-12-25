@@ -1,6 +1,6 @@
 /** Vault items: what each kind holds once opened, and how it is stored. */
 import { supabase } from "@/lib/supabase";
-import type { Source } from "./family";
+import type { Every, Source } from "./family";
 import { ITEM_VERSION, openText, seal } from "./crypto";
 import type { OtpEntry } from "./totp";
 
@@ -19,6 +19,8 @@ export type RecordType = "insurance" | "investment" | "deposit" | "pension" | "l
 export type RecordData = {
   type: RecordType; name: string; provider: string; number: string; holder: string; nominee: Nominee; nomineeName: string;
   date: string; notice: number; paper: string; contact: string; documentId: string; notes: string; source?: Source;
+  /** For insurance: the premium in paise, how often it is due, and the last time it was paid outside the saved statements. */
+  premium?: number; every?: Every | "once"; paid?: string;
 };
 export type PrefsData = { folders: string[]; categories: string[]; rules: Record<string, string>; ignored: Source[] };
 

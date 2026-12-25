@@ -59,6 +59,7 @@ export const Terms = () => (
       ["Emergency access", <p key="a">Whoever holds your emergency sheet can ask to open your vault. You are responsible for whom you give it to, for keeping your email address working, and for stopping a request you do not want. Opening a vault this way does not transfer ownership of anything in it.</p>],
       ["Your account", <p key="a">You sign in with an email and password or through Google, Microsoft, X or LinkedIn. We use this only to identify you. Keep your sign-in details to yourself.</p>],
       ["Finance", <p key="a">Statements are read on your device and can be read incorrectly. Check the totals against your bank. Nothing in Kryptes is financial advice.</p>],
+      ["Cover watch", <p key="a">Cover watch looks for premiums in the statements you add, on your device. It can miss a payment or mistake one for another, and it cannot see payments made elsewhere. It does not show that a policy is active. Only the insurance company can confirm that.</p>],
       ["Storage", <p key="a">Your encrypted data is stored on infrastructure we use, and stays encrypted with keys only you hold. Keep your own backup of anything you cannot afford to lose.</p>],
       ["Limitation of liability", <p key="a">To the maximum extent permitted by law, Kryptes is not liable for data loss caused by forgotten passwords, unauthorized access to your devices, or user error.</p>],
       ["Jurisdiction", <p key="a">These terms are governed by the laws of Hyderabad, India, and legal matters are handled in the courts of Hyderabad.</p>],

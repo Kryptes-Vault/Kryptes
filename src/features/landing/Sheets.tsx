@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, FileText, Flame, Landmark, Lock, LockOpen, RotateCcw, Search, X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { watchCover } from "@/features/vault/lib/cover";
 import { findRecords, titleOf } from "@/features/vault/lib/family";
+import type { Item } from "@/features/vault/lib/items";
 import { lock, totp, unlock, type Locked } from "./demoCrypto";
 import { Scene3D } from "./three/Scene3D";
 import { Head, Num, Panel, Sheet } from "./sheet";
@@ -13,7 +15,7 @@ const AREAS = [
   { area: "Documents", keep: "PDF, PNG, JPG and WebP files", does: "Search, preview, convert and download them" },
   { area: "Cards and banks", keep: "Debit and credit cards, bank accounts", does: "Look one up, hidden until you ask" },
   { area: "Finance", keep: "Bank statements", does: "See what came in and where it went" },
-  { area: "Family file", keep: "Policies, loans, savings and property", does: "Find them in statements, and see who the nominee is" },
+  { area: "Family file", keep: "Policies, loans, savings and property", does: "Find them in statements, and see if a premium was missed" },
   { area: "Emergency access", keep: "A printed sheet for your family", does: "Opens after a wait of 3 to 30 days that you can stop" },
   { area: "2FA codes", keep: "Google, Microsoft, Authy and Apple codes", does: "Read the current code beside its login" },
   { area: "Sharing", keep: "One secret at a time", does: "Send a link that works once" },
@@ -374,6 +376,52 @@ const EMERGENCY = [
   ["The file opens", "They can see and download what you picked for them. They cannot change anything."],
 ];
 
+const PREMIUMS = [["Jul", "2026-07-03"], ["Aug", "2026-08-03"], ["Sep", "2026-09-03"], ["Oct", "2026-10-03"]];
+/** Runs the vault's own check on a made-up policy, with or without the last payment. */
+function checkCover(missed: boolean) {
+  const at = { createdAt: "", updatedAt: "" };
+  const policy: Item<"record"> = {
+    ...at, id: "policy", kind: "record",
+    data: { type: "insurance", name: "LIC policy", provider: "LIC", number: "", holder: "", nominee: "yes", nomineeName: "", date: "", notice: 30, paper: "", contact: "", documentId: "", notes: "", premium: 245000, every: "month" },
+  };
+  const paid = PREMIUMS.slice(0, missed ? -1 : undefined).map(([, date]) => ({ date, text: "ACH D-LIC OF INDIA", amount: -245000, category: "" }));
+  const statement: Item<"statement"> = { ...at, id: "statement", kind: "statement", data: { name: "", txns: [...paid, { date: "2026-10-14", text: "UPI-VEGETABLES", amount: -32000, category: "" }] } };
+  return watchCover([policy, statement], "2026-10-14")[0];
+}
+
+function CoverPanel() {
+  const [missed, setMissed] = useState(true);
+  const cover = checkCover(missed);
+  const bad = cover.state === "unpaid";
+  return (
+    <div data-sheet="white" className="mt-6 border">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <h3 className="caps text-muted-foreground">3. Cover watch</h3>
+        <button type="button" onClick={() => setMissed(!missed)} className="btn btn-sm btn-line">{missed ? "Pay October" : "Miss October"}</button>
+      </div>
+      <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center">
+        <ol className="grid grid-cols-4 border" aria-label="LIC premium of ₹2,450 a month">
+          {PREMIUMS.map(([month], i) => {
+            const gone = missed && i === PREMIUMS.length - 1;
+            return (
+              <li key={month} className={cn("border-r px-2 py-4 text-center last:border-r-0", gone ? "bg-red-50 text-red-800" : "bg-accent")}>
+                <span className="caps block">{month}</span>
+                {gone ? <X aria-hidden className="mx-auto my-2 h-5 w-5" /> : <Check aria-hidden className="tint mx-auto my-2 h-5 w-5" />}
+                <span className="text-sm font-semibold">{gone ? "Missing" : "Paid"}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <div aria-live="polite">
+          <h4 className={cn("font-semibold", bad && "text-red-800")}>{bad ? "No premium in October." : "This policy is paid up."}</h4>
+          <p className="mt-1 text-[15px] leading-relaxed">{cover.text}</p>
+        </div>
+      </div>
+      <p className="border-t px-4 py-4 text-sm leading-relaxed text-muted-foreground">A failed payment can quietly end a policy that a family counts on. Each time you add a statement, Kryptes checks it for every premium. It also spots payments that the bank sent back.</p>
+    </div>
+  );
+}
+
 export function FamilySheet() {
   const [open, setOpen] = useState(false);
   const found = FOUND.filter(Boolean);
@@ -426,8 +474,9 @@ export function FamilySheet() {
           {open && <p className="border-t px-4 py-3 text-sm text-muted-foreground">Kryptes suggests the names. You add where the papers are and who the nominee is.</p>}
         </Panel>
       </div>
+      <CoverPanel />
       <div data-sheet="white" className="mt-6 border">
-        <h3 className="caps border-b px-4 py-3 text-muted-foreground">3. If something happens to you</h3>
+        <h3 className="caps border-b px-4 py-3 text-muted-foreground">4. If something happens to you</h3>
         <ol className="grid sm:grid-cols-2 lg:grid-cols-4">
           {EMERGENCY.map(([title, text], i) => (
             <li key={title} className="border-b p-4 last:border-b-0 sm:[&:nth-child(n+3)]:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
