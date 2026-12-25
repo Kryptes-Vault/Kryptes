@@ -4,16 +4,26 @@ import { supabase } from "@/lib/supabase";
 /** Empty means same origin: the dev proxy locally, the rewrite in vercel.json when hosted. */
 const BASE = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
 
+/** While the server starts, the host answers for it with 502 or 503 and a web page. Our own server always answers in JSON. */
+const STARTING = 90_000;
+const PAUSE = 3_000;
+
 async function call<T>(path: string, init: RequestInit, auth: Record<string, string>): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...auth }, signal: init.signal ?? AbortSignal.timeout(90_000) });
-  } catch {
-    throw new Error("The Kryptes server did not answer. Try again in a minute.");
+  const until = Date.now() + STARTING;
+  for (;;) {
+    let res: Response;
+    try {
+      res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...auth }, signal: init.signal ?? AbortSignal.timeout(STARTING) });
+    } catch {
+      throw new Error("The Kryptes server did not answer. Try again in a minute.");
+    }
+    const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+    if (res.ok && body) return body;
+    // Every request here is safe to send twice: each one asks for something new, or sets the same thing again
+    const starting = !body && (res.status === 502 || res.status === 503);
+    if (!starting || Date.now() + PAUSE > until) throw new Error(body?.error ?? "The Kryptes server is not available right now. Try again in a minute.");
+    await new Promise((r) => setTimeout(r, PAUSE));
   }
-  const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || !body) throw new Error(body?.error ?? "The Kryptes server is not available right now.");
-  return body;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

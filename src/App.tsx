@@ -1,21 +1,22 @@
 /** Routes: `/`, `/auth`, `/dashboard/:view`, `/share/:id`, `/emergency`, and the legal pages. */
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { page } from "@/lib/page";
 
-const Landing = lazy(() => import("@/features/landing/Landing"));
-const VaultApp = lazy(() => import("@/features/vault/VaultApp"));
-const AuthPage = lazy(() => import("@/features/auth/AuthPage"));
-const AuthCallback = lazy(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.AuthCallback })));
-const ResetPassword = lazy(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.ResetPassword })));
-const ShareReceive = lazy(() => import("./pages/ShareReceive"));
-const EmergencyOpen = lazy(() => import("./pages/EmergencyOpen"));
-const Privacy = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Privacy })));
-const Terms = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Terms })));
-const NotFound = lazy(() => import("./pages/NotFound"));
+const Landing = page(() => import("@/features/landing/Landing"));
+const VaultApp = page(() => import("@/features/vault/VaultApp"));
+const AuthPage = page(() => import("@/features/auth/AuthPage"));
+const AuthCallback = page(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.AuthCallback })));
+const ResetPassword = page(() => import("@/features/auth/AuthPage").then((m) => ({ default: m.ResetPassword })));
+const ShareReceive = page(() => import("./pages/ShareReceive"));
+const EmergencyOpen = page(() => import("./pages/EmergencyOpen"));
+const Privacy = page(() => import("./pages/Legal").then((m) => ({ default: m.Privacy })));
+const Terms = page(() => import("./pages/Legal").then((m) => ({ default: m.Terms })));
+const NotFound = page(() => import("./pages/NotFound"));
 
 const Loading = () => (
   <div role="status" aria-label="Loading" className="grid min-h-screen place-items-center bg-white text-[#c84a04]">

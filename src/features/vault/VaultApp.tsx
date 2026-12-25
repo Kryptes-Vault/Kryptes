@@ -1,9 +1,10 @@
 /** The signed-in app: the gate, the navigation and whichever section is open. */
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { CreditCard, FileText, History, KeyRound, LineChart, Lock, type LucideIcon, Menu, Settings as Cog, ShieldCheck, Users } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { page } from "@/lib/page";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import "@fontsource-variable/archivo/wdth.css";
@@ -20,10 +21,10 @@ import Banking from "./views/Banking";
 import Documents from "./views/Documents";
 import Passwords from "./views/Passwords";
 
-const Codes = lazy(() => import("./views/Codes"));
-const Family = lazy(() => import("./views/Family"));
-const Finance = lazy(() => import("./views/Finance"));
-const Settings = lazy(() => import("./views/Settings"));
+const Codes = page(() => import("./views/Codes"));
+const Family = page(() => import("./views/Family"));
+const Finance = page(() => import("./views/Finance"));
+const Settings = page(() => import("./views/Settings"));
 
 const VIEWS: [string, string, LucideIcon][] = [
   ["passwords", "Passwords", KeyRound],
